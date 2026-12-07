@@ -29,3 +29,6 @@ assets/static/images
 /priv/kernels/lsk/*
 /priv/kernels/pck/*
 /priv/kernels/spk/*
+
+# test-run output (scripts/test.sh, scripts/render)
+/tmp/

@@ -1,0 +1,210 @@
+{
+  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right.",
+  "tags": [
+    "daynight",
+    "system",
+    "lighting"
+  ],
+  "viewport": "1600x1600",
+  "steps": [
+    {
+      "goto": "@Earth Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-01T00:00:00')"
+    },
+    {
+      "select": [
+        "Follow",
+        "Earth"
+      ]
+    },
+    {
+      "wait": 500
+    },
+    {
+      "gui": "Focus body"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "wheel": [
+        800,
+        800,
+        -20000
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "drag": [
+        800,
+        800,
+        800,
+        700
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-sunward",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Fully lit disc, Sun behind the camera: the central Pacific near the date line faces the viewer.",
+        "Australia (late morning) lower left, New Zealand lower centre-right, Papua New Guinea above Australia.",
+        "No city lights anywhere on this face.",
+        "Antarctic ice catches light at the bottom limb (southern summer); the top limb is darker.",
+        "No texture seam, pinch or stretching, including near the limbs."
+      ]
+    },
+    {
+      "drag": [
+        600,
+        800,
+        1000,
+        800
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-east-quarter",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Terminator roughly vertical down the middle: dawn. East Asia, Indonesia and Australia are in daylight on the right; India, the Middle East and Africa are dark on the left.",
+        "The China coast is lit (about 08:00 local); India is still dark (about 05:30).",
+        "City lights only on the dark side (India, the Gulf, Europe at the edge) and none in the daylight.",
+        "The lights fade in over a soft twilight band at the terminator, not along a hard line.",
+        "The dark side is dark but legible: land is faintly visible, not grey haze."
+      ]
+    },
+    {
+      "drag": [
+        600,
+        800,
+        1000,
+        800
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-night",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Fully dark disc centred on Europe and Africa at local midnight.",
+        "Dense city lights across Europe, the Nile delta and coastal West Africa; the US East Coast at the left edge.",
+        "No daylight anywhere and no grey wash; the ocean is near black.",
+        "Greenland and the Sahara are faintly visible as lighter land."
+      ]
+    },
+    {
+      "drag": [
+        600,
+        800,
+        1000,
+        800
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-west-quarter",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Terminator roughly vertical through North America: dusk. The Pacific and the West Coast are in daylight on the left; the eastern US is dark on the right.",
+        "The terminator cuts the continent near 90\u2013100\u00b0W, and the Rockies are still lit (00:00 UTC is 16:00 PST, 19:00 EST).",
+        "City lights across the eastern US, Mexico and South America; none in the daylit west.",
+        "The terminator leans: northern Canada is darker than the tropics (northern winter)."
+      ]
+    },
+    {
+      "drag": [
+        600,
+        800,
+        1000,
+        800
+      ]
+    },
+    {
+      "drag": [
+        800,
+        600,
+        800,
+        900
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-north-pole",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Looking down on the Arctic: the polar region is in polar night (December), with the lit hemisphere toward the bottom.",
+        "Alaska, Kamchatka and Japan are near the lit edge; northern Europe and Asia are dark with city lights.",
+        "Nothing odd at the pole itself: no pinch, swirl or seam where the texture converges."
+      ]
+    },
+    {
+      "drag": [
+        800,
+        900,
+        800,
+        300
+      ]
+    },
+    {
+      "wait": 400
+    },
+    {
+      "shot": "earth-south-pole",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Looking up at Antarctica: the whole continent is in daylight (southern summer, polar day).",
+        "Australia and New Zealand are near the top edge; the night side is only a thin dark crescent at the bottom.",
+        "No pinch, swirl or seam at the south pole."
+      ]
+    }
+  ]
+}

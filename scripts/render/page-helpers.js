@@ -1,0 +1,265 @@
+// In-page helpers for the render driver (shot.js injects this before any page
+// script runs). Steps call them by name: `probe.nonEmpty()`,
+// `probe.subsolarError('2026-01-15T06:00:00')`, ...
+//
+// Everything reads the live view through `window.__astro`, the dev-only test
+// seam published by the system and body views (assets/js/three/lib/test-hook.js).
+// Async helpers return promises; the driver awaits them.
+
+(() => {
+  const AU_KM = 149597870.7;
+  const DEG = 180 / Math.PI;
+
+  const h = () => {
+    if (!window.__astro) throw new Error('no view on the page yet (window.__astro unset)');
+    return window.__astro;
+  };
+
+  const entry = (name) => {
+    const e = h().model.orbits.find((o) => o.body && o.body.name === name);
+    if (!e) throw new Error(`no body named ${name} in this system`);
+    return e;
+  };
+
+  const frames = (n = 2) =>
+    new Promise((resolve) => {
+      const tick = (left) => (left <= 0 ? resolve() : requestAnimationFrame(() => tick(left - 1)));
+      tick(n);
+    });
+
+  const post = (path, body) =>
+    fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    }).then((r) => {
+      if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
+      return r.json();
+    });
+
+  // Pinning changes settings behind the GUI's back; redraw it so a shot shows
+  // the real state (e.g. "Animate?" unchecked).
+  const syncGui = () => {
+    const gui = window.__astro && window.__astro.gui;
+    if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  };
+
+  const nowUtc = () => new Date().toISOString().replace(/\.\d+Z$/, '');
+
+  // Lon/lat (deg) of a vector in a body-fixed frame whose +x is lon 0, +y 90°E
+  // and +z north (SPICE's IAU_* convention).
+  const lonLat = (x, y, z) => {
+    const r = Math.hypot(x, y, z);
+    return { lon: Math.atan2(y, x) * DEG, lat: Math.asin(z / r) * DEG };
+  };
+
+  // Where a world direction lands on a rendered body, as lon/lat. The mesh is
+  // built with texture lon 0 on local +X, north on +Y and 90°E on −Z, so undo
+  // the mesh rotation and map back to the IAU convention.
+  const renderedLonLat = (name, dirWorld) => {
+    const v = dirWorld.clone().normalize().applyQuaternion(entry(name).mesh.quaternion.clone().invert());
+    return lonLat(v.x, -v.z, v.y);
+  };
+
+  // Great-circle separation of two lon/lat points, in degrees.
+  const separation = (a, b) => {
+    const r = Math.PI / 180;
+    const c =
+      Math.sin(a.lat * r) * Math.sin(b.lat * r) +
+      Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.cos((a.lon - b.lon) * r);
+    return Math.acos(Math.min(1, Math.max(-1, c))) * DEG;
+  };
+
+  // SPICE truth: lon/lat of `target` as seen from `observer`, in `frame`.
+  const spiceLonLat = async (utc, target, observer, frame) => {
+    const s = await post('/api/get_state', { date: utc, target, observer, frame });
+    return lonLat(s.x, s.y, s.z);
+  };
+
+  window.probe = {
+    frames,
+    nowUtc,
+    separation,
+
+    // True once the given view ('system' | 'body') is on the page.
+    ready: (view) => !!window.__astro && (!view || window.__astro.view === view),
+
+    // Ephemeris time of a UTC string, from the API (SPICE str2et).
+    etOf: async (utc) => (await post('/api/get_state', { date: utc })).et,
+
+    // Pause the system view's clock at a UTC instant inside the loaded window.
+    pin: async (utc) => {
+      const m = h().model;
+      m.guiSettings.animate = false;
+      m.et = await window.probe.etOf(utc);
+      syncGui();
+      await frames(3);
+      return m.et;
+    },
+
+    // Body view: stop the showcase spin at a fixed angle (rad), so shots are
+    // repeatable.
+    pinSpin: async (rad = 0) => {
+      const m = h().model;
+      m.guiSettings.animate = false;
+      m.spinRad = rad;
+      syncGui();
+      await frames(3);
+      return rad;
+    },
+
+    // Seconds between the system view's clock and the real current time.
+    etOffsetFromNow: async () => Math.abs(h().model.et - (await window.probe.etOf(nowUtc()))),
+
+    // Count of canvas pixels that aren't black. Renders a frame and reads it
+    // back in the same task, while the drawing buffer is still valid.
+    litPixels: (threshold = 24) => {
+      const { renderer, scene, camera } = h();
+      renderer.render(scene, camera);
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const px = new Uint8Array(w * ht * 4);
+      gl.readPixels(0, 0, w, ht, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let lit = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i] + px[i + 1] + px[i + 2] > threshold) lit++;
+      return lit;
+    },
+    // Something was drawn. A system overview at true scale can legitimately be
+    // just the axes and a few trail fragments, so this is a low bar; pair it
+    // with bodiesOk().
+    nonEmpty: () => window.probe.litPixels() >= 50,
+
+    // Every body in a system view got a finite, positive size and a finite
+    // position (a degenerate scale once made bodies NaN-sized and invisible).
+    // The body view has one mesh; it just needs to exist.
+    bodiesOk: () => {
+      const { view, model: m } = h();
+      if (view === 'body') return !!h().scene.children.find((o) => o.isMesh || o.isGroup);
+      const finite = (v) => [v.x, v.y, v.z].every(Number.isFinite);
+      return m.orbits.length > 0 && m.orbits.every((o) => o.worldRadius > 0 && finite(o.mesh.position));
+    },
+
+    // Degrees between the rendered subsolar point on `body` and SPICE's, at a
+    // pinned instant. `frame` is the body's IAU frame.
+    subsolarError: async (utc, body = 'Earth', naifId = '399', frame = 'IAU_EARTH') => {
+      await window.probe.pin(utc);
+      const rendered = renderedLonLat(body, h().model.sunDirWorld);
+      const truth = await spiceLonLat(utc, '10', naifId, frame);
+      return separation(rendered, truth);
+    },
+
+    // Degrees between the rendered point on `body` facing `other` (e.g. the
+    // Moon's sub-Earth point: its near side, libration included) and SPICE's.
+    subPointError: async (utc, body, bodyId, frame, other, otherId) => {
+      await window.probe.pin(utc);
+      const et = h().model.et;
+      const dir = entry(other).orbit.positionAtEt(et).sub(entry(body).orbit.positionAtEt(et));
+      const rendered = renderedLonLat(body, dir);
+      const truth = await spiceLonLat(utc, otherId, bodyId, frame);
+      return separation(rendered, truth);
+    },
+
+    // Sun and ambient intensities, plus the system's distance from the Sun.
+    light: () => {
+      const m = h().model;
+      if (m.sunOrbit) {
+        const au = m.sunOrbit.positionAtEt(m.et).length() / m.scale / AU_KM;
+        return { au, sun: m.sunLight.intensity, ambient: m.ambientLight.intensity, mode: m.sunlight.mode };
+      }
+      return { au: m.sunAu, sun: m.keyLight.intensity, mode: m.sunlight.mode };
+    },
+
+    // Trail of `name`: the largest step between consecutive points, as a fraction
+    // of its distance from the barycenter (about the angle stepped, in
+    // radians). A clock jump drawn as a straight chord shows up as ~1 or more.
+    // Also returns the point count, so a near-empty trail can't pass vacuously.
+    trail: (name) => {
+      const t = entry(name).orbit._trail;
+      let max = 0;
+      let dist = 0;
+      for (let i = 1; i < t.length; i++) {
+        max = Math.max(max, t[i].v.distanceTo(t[i - 1].v));
+        dist += t[i].v.length();
+      }
+      return { points: t.length, maxStep: t.length > 1 ? max / (dist / (t.length - 1)) : 0 };
+    },
+
+    // UTC string `days` from now (API format), e.g. to pin inside the "Now" window.
+    utcIn: (days) => new Date(Date.now() + days * 86400e3).toISOString().replace(/\.\d+Z$/, ''),
+
+    // Camera framing relative to the followed body, in body radii.
+    framing: () => {
+      const { model: m, camera, controls } = h();
+      const e = entry(m.guiSettings.follow);
+      const r = e.worldRadius;
+      return {
+        distance: camera.position.distanceTo(controls.target) / r,
+        offTarget: controls.target.distanceTo(e.orbit.positionAtEt(m.et)) / r,
+        minDistance: controls.minDistance / r,
+      };
+    },
+
+    // Night-lights gate on `body`, measured from pixels. Hides the Sun and
+    // ambient lights so only the emissive (city lights) term is drawn, views
+    // the body side-on to the Sun line, then samples surface points by solar
+    // elevation. Day points (Sun > ~6° up) must be black, so the lights factor
+    // is 0. Some night points (Sun > ~15° down) must be lit, so it's 1 there.
+    nightLights: async (body = 'Earth') => {
+      const { model: m, camera, controls, renderer, scene, THREE } = h();
+      m.guiSettings.animate = false;
+      m.guiSettings.follow = body;
+      await frames(3);
+
+      const e = entry(body);
+      const r = e.worldRadius;
+      const c = e.orbit.positionAtEt(m.et);
+      const sun = m.sunDirWorld.clone().normalize();
+      const side = new THREE.Vector3().crossVectors(sun, new THREE.Vector3(0, 0, 1)).normalize();
+      controls.target.copy(c);
+      camera.position.copy(c).addScaledVector(side, 4.5 * r);
+      controls.update();
+      m.sunLight.visible = false;
+      m.ambientLight.visible = false;
+      await frames(3);
+
+      renderer.render(scene, camera);
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const px = new Uint8Array(w * ht * 4);
+      gl.readPixels(0, 0, w, ht, gl.RGBA, gl.UNSIGNED_BYTE, px);
+
+      const toCam = camera.position.clone().sub(c).normalize();
+      const out = { dayN: 0, dayMax: 0, nightN: 0, nightLit: 0 };
+      const N = 4000;
+      for (let i = 0; i < N; i++) {
+        // Fibonacci sphere: evenly spread surface normals.
+        const z = 1 - (2 * (i + 0.5)) / N;
+        const rho = Math.sqrt(1 - z * z);
+        const phi = i * Math.PI * (3 - Math.sqrt(5));
+        const n = new THREE.Vector3(rho * Math.cos(phi), rho * Math.sin(phi), z);
+        if (n.dot(toCam) < 0.4) continue; // back side or too near the limb
+        const s = c.clone().addScaledVector(n, r).project(camera);
+        const x = Math.floor(((s.x + 1) / 2) * w);
+        const y = Math.floor(((s.y + 1) / 2) * ht);
+        if (x < 0 || y < 0 || x >= w || y >= ht) continue;
+        const k = (y * w + x) * 4;
+        const v = px[k] + px[k + 1] + px[k + 2];
+        const elevation = n.dot(sun);
+        if (elevation > 0.1) {
+          out.dayN++;
+          out.dayMax = Math.max(out.dayMax, v);
+        } else if (elevation < -0.25) {
+          out.nightN++;
+          if (v > 30) out.nightLit++;
+        }
+      }
+
+      m.sunLight.visible = true;
+      m.ambientLight.visible = true;
+      out.nightLitFraction = out.nightN ? out.nightLit / out.nightN : 0;
+      return out;
+    },
+  };
+})();

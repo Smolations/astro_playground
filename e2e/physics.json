@@ -1,0 +1,16 @@
+{
+  "about": "Rendered orientation matches SPICE. The clock is pinned inside the first loaded window (it starts 2026-01-01), then each body's rendered sub-point is compared with SPICE's at the same instant. Tolerance 0.5°; it usually agrees to about 0.1°.",
+  "steps": [
+    { "goto": "/barycenters/4" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+
+    { "name": "Earth subsolar point matches SPICE (06:00 UTC)",
+      "assert": "probe.subsolarError('2026-01-15T06:00:00')", "max": 0.5 },
+    { "name": "Earth subsolar point matches SPICE (19:30 UTC, other side of the day)",
+      "assert": "probe.subsolarError('2026-01-20T19:30:00')", "max": 0.5 },
+    { "name": "Moon shows its near side to Earth: sub-Earth point matches SPICE, libration included",
+      "assert": "probe.subPointError('2026-01-15T06:00:00', 'Luna', '301', 'IAU_MOON', 'Earth', '399')", "max": 0.5 },
+    { "name": "Moon sub-Earth point a week later (libration has moved it)",
+      "assert": "probe.subPointError('2026-01-22T06:00:00', 'Luna', '301', 'IAU_MOON', 'Earth', '399')", "max": 0.5 }
+  ]
+}

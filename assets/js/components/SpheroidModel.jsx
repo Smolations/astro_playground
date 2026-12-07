@@ -7,6 +7,7 @@ import ThreeModel from './ThreeModel';
 import QuantScale from '../three/lib/quant-scale';
 import util from '../three/util';
 import simSettings, { clearBaseEtPerWallSecond } from '../three/lib/sim-settings';
+import { exposeForTests } from '../three/lib/test-hook';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
@@ -271,9 +272,12 @@ export default class SpheroidModel extends React.Component {
         );
   }
 
-  renderScene = ({ scene, camera, controls, renderer }) => {
+  renderScene = (three) => {
+    const { scene, camera, controls, renderer } = three;
     const clock = new THREE.Clock();
-    let spinRad = 0;
+    exposeForTests({ view: 'body', model: this, ...three });
+    // Spin angle (rad). On the model so the review suite can pin it.
+    this.spinRad = 0;
     const spinRadPerSec = (2 * Math.PI) / BODY_SPIN_SECONDS_PER_REV;
 
     const render = () => {
@@ -283,9 +287,9 @@ export default class SpheroidModel extends React.Component {
         // Uniform baseline spin for every body, scaled by the global time
         // multiplier. Accumulated incrementally so a mid-spin scale change
         // doesn't jump.
-        spinRad += delta * spinRadPerSec * simSettings.timeScale;
-        this[_body].updatePosition(spinRad);
+        this.spinRad += delta * spinRadPerSec * simSettings.timeScale;
       }
+      this[_body].updatePosition(this.spinRad);
 
       // Brightness mode/compression apply live.
       if (this.keyLight) {

@@ -1,0 +1,63 @@
+# Path -> suites map for scripts/test.sh. The FIRST matching rule wins, so
+# specific rules come before general ones.
+#
+# <glob>  <suite> [<suite> ...]
+#   glob   bash pattern matched against the repo-relative path; * spans
+#          directories
+#   suite  backend | spice | e2e | e2e:<thread>[,<thread>] |
+#          review | review:<set>[,<set>] | -  (nothing to run)
+#          {stem} expands to the file's name without its extension, so a
+#          changed e2e/smoke.json runs just e2e:smoke.
+# A changed file that matches no rule runs `backend e2e`, to be safe.
+
+# Docs, editor and agent config: nothing renders or runs differently.
+*.md                                      -
+.claude/*                                 -
+*.gif                                     -
+mise.toml                                 -
+.gitignore                                -
+.dockerignore                             -
+scripts/test.sh                           -
+scripts/test-map.txt                      -
+
+# The SPICE pipeline: Python scripts, the Elixir wrapper, kernels.
+priv/scripts/*                            backend spice
+lib/astro_playground/spicey/*             backend spice
+lib/astro_playground/kernels.ex           backend spice
+lib/mix/tasks/astro.manifest.ex           backend spice
+priv/kernels/*                            backend spice
+
+# Seeds and the home-page manifest: what's linked has to load.
+priv/repo/seeds.exs                       backend e2e:smoke
+priv/render_manifest.json                 backend e2e:smoke
+
+# The rest of the backend.
+lib/*                                     backend
+priv/*                                    backend
+config/*                                  backend
+test/*                                    backend
+mix.exs                                   backend
+mix.lock                                  backend
+
+# The render path: assertions, plus the review sets for the touched views.
+assets/js/three/lib/test-hook.js          e2e
+assets/js/three/lib/sunlight.js           e2e review:system,body
+assets/js/three/models/orbit.js           e2e review:system
+assets/js/three/models/spheroid.js        e2e review:body
+assets/js/three/*                         e2e review:system,body,daynight
+assets/js/components/BarycenterModel.jsx  e2e review:system,daynight
+assets/js/components/SpheroidModel.jsx    e2e review:body
+assets/js/components/ThreeModel.jsx       e2e review:system,body
+tools/textures/*                          e2e:smoke review:body,system,daynight
+
+# The rest of the SPA (UI, routing, controls): assertions only.
+assets/*                                  e2e
+
+# The suites themselves.
+e2e/*.json                                e2e:{stem}
+review/*.json                             review:{stem}
+scripts/render/*                          e2e
+
+# Images and compose: anything could break.
+docker/*                                  backend spice e2e
+docker-compose.yml                        backend spice e2e
