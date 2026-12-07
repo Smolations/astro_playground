@@ -100,6 +100,62 @@ defmodule AstroPlaygroundWeb.Schemas do
     })
   end
 
+  defmodule TextureResponse do
+    @moduledoc false
+    require OpenApiSpex
+    alias AstroPlaygroundWeb.Schemas.Texture
+
+    OpenApiSpex.schema(%{
+      title: "TextureResponse",
+      type: :object,
+      properties: %{data: Texture},
+      required: [:data]
+    })
+  end
+
+  defmodule TextureParams do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "TextureParams",
+      description: "Create/update body. On create, `map` and `spice_object_id` are required; on update, send only the fields to change.",
+      type: :object,
+      required: [:texture],
+      properties: %{
+        texture: %Schema{
+          type: :object,
+          properties: %{
+            spice_object_id: %Schema{type: :integer, description: "Database id of the body this texture belongs to"},
+            map: %Schema{type: :string, description: "Colour map filename under /images"},
+            emissive: %Schema{type: :string}, normal: %Schema{type: :string}, bump: %Schema{type: :string},
+            displacement: %Schema{type: :string}, ambient_occlusion: %Schema{type: :string},
+            fidelity: %Schema{type: :string, enum: ["real", "partial", "synthetic"]},
+            source: %Schema{type: :string}, source_url: %Schema{type: :string},
+            license: %Schema{type: :string}, attribution: %Schema{type: :string}, resolution: %Schema{type: :string}
+          }
+        }
+      },
+      example: %{"texture" => %{"spice_object_id" => 14, "map" => "earth_2k_color.jpg", "fidelity" => "real"}}
+    })
+  end
+
+  defmodule ChangesetErrors do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "ChangesetErrors",
+      description: "Validation errors, keyed by field (422).",
+      type: :object,
+      required: [:errors],
+      properties: %{errors: %Schema{type: :object, additionalProperties: %Schema{type: :array, items: %Schema{type: :string}}}},
+      example: %{"errors" => %{"map" => ["can't be blank"]}}
+    })
+  end
+
   defmodule Orbiting do
     @moduledoc false
     require OpenApiSpex
@@ -268,6 +324,58 @@ defmodule AstroPlaygroundWeb.Schemas do
         observer: %Schema{type: :string, example: "6"},
         frame: %Schema{type: :string, example: "ECLIPJ2000"}
       }
+    })
+  end
+
+  defmodule StateResponse do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "StateResponse",
+      description: "State of `target` relative to `observer`: position (km) and velocity (km/s) in the requested frame.",
+      type: :object,
+      required: [:x, :y, :z, :dx, :dy, :dz],
+      properties: %{
+        x: %Schema{type: :number}, y: %Schema{type: :number}, z: %Schema{type: :number},
+        dx: %Schema{type: :number}, dy: %Schema{type: :number}, dz: %Schema{type: :number}
+      },
+      example: %{"x" => -26_165_405.1, "y" => 144_756_872.4, "z" => -6_789.2, "dx" => -29.78, "dy" => -5.43, "dz" => 0.0004}
+    })
+  end
+
+  defmodule EtResponse do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "EtResponse",
+      description: "Ephemeris time (TDB seconds past J2000) for a UTC date.",
+      type: :object,
+      required: [:given, :et],
+      properties: %{given: %Schema{type: :string}, et: %Schema{type: :number}},
+      example: %{"given" => "2026-01-01T00:00:00", "et" => 820_497_669.18392}
+    })
+  end
+
+  defmodule SpiceError do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "SpiceError",
+      description: "SPICE couldn't compute the answer for this input, e.g. an unknown body or no ephemeris coverage for the time window (422).",
+      type: :object,
+      required: [:error, :message],
+      properties: %{
+        error: %Schema{type: :string, enum: ["spice_error"]},
+        message: %Schema{type: :string},
+        spice_error: %Schema{type: :string, description: "SPICE short error, e.g. SPICE(IDCODENOTFOUND)"}
+      },
+      example: %{"error" => "spice_error", "message" => "The target, 999999, is not a recognized name...", "spice_error" => "SPICE(IDCODENOTFOUND)"}
     })
   end
 

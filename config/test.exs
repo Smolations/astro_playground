@@ -21,3 +21,6 @@ config :logger, level: :warning
 
 # Initialize plugs at runtime for faster test compilation
 config :phoenix, :plug_init_mode, :runtime
+
+# Route AstroPlayground.Kernels' NAIF HTTP calls to Req.Test stubs (no network).
+config :astro_playground, :kernels_req_options, plug: {Req.Test, AstroPlayground.Kernels}

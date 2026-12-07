@@ -41,8 +41,12 @@ defmodule AstroPlayground.Textures.Texture do
       :source_url,
       :license,
       :attribution,
-      :resolution
+      :resolution,
+      :spice_object_id
     ])
-    |> validate_required([:map])
+    # The column is NOT NULL: a texture always belongs to a body. Without this
+    # cast, POST /api/textures could never succeed (a DB error, i.e. a 500).
+    |> validate_required([:map, :spice_object_id])
+    |> foreign_key_constraint(:spice_object_id)
   end
 end

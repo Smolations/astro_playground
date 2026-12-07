@@ -1,9 +1,8 @@
 import argparse
-import json
 
 import mod_dir
+import cli
 import naif
-from meta_kernel import load as load_mk, unload as unload_mk
 
 epi = '\n'.join([
   'Outputs JSON: { observer, target, frame, abcorr, units, count, samples }',
@@ -11,6 +10,7 @@ epi = '\n'.join([
   '',
   'Positions are km and velocities km/s, in the given frame, relative to the',
   'observer. Use a barycenter as the observer for physically correct orbits.',
+  'See modules/cli.py for the error contract.',
 ])
 
 parser = argparse.ArgumentParser(
@@ -30,21 +30,14 @@ parser.add_argument('--close', action='store_true',
 
 args = parser.parse_args()
 
-meta_kernel_name = 'meta_kernel'
-
-
-def trajectory():
-    load_mk( meta_kernel_name )
-
-    data = naif.trajectory(
-      args.observer, args.target, args.start, args.stop,
-      args.steps, args.frame, args.abcorr, args.close,
-    )
-
-    print( json.dumps(data) )
-
-    unload_mk( meta_kernel_name )
+def compute():
+  return naif.trajectory(
+    args.observer, args.target, args.start, args.stop,
+    args.steps, args.frame, args.abcorr, args.close,
+  )
 
 
 if __name__ == '__main__':
-    trajectory()
+  # A body or window without ephemeris coverage is a SPICE error (exit 3,
+  # JSON error) rather than a traceback. See modules/cli.py.
+  cli.run(compute)

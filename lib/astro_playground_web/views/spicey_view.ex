@@ -1,6 +1,5 @@
 defmodule AstroPlaygroundWeb.SpiceyView do
   use AstroPlaygroundWeb, :view
-  alias AstroPlaygroundWeb.SpiceyView
 
 
   # def render("index.json", %{orbits: orbits}) do

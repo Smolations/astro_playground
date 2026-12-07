@@ -2,10 +2,19 @@ defmodule AstroPlayground.Spicey do
   @cmd "python3"
   @script_path "priv/scripts/"
 
-  # [, date, observer, target, frame] = args
-  def get_state(date, observer, target, frame \\ "J2000") do
-    # sys_cmd "get_state", [date, observer, target, "--frame " <> frame]
-    sys_cmd "get_state", [date, observer, target]
+  # Exit status the JSON CLI scripts use when SPICE couldn't compute the answer
+  # (unknown body, no ephemeris coverage, missing kernel data); stdout then
+  # holds a JSON error. See priv/scripts/modules/cli.py.
+  @spice_error_exit 3
+
+  @doc """
+  State vector of `target` relative to `observer` at `date` (UTC).
+
+  Returns `{:ok, %{"x", "y", "z", "dx", "dy", "dz"}}` (km, km/s),
+  `{:error, :spice_error, map}`, or `{:error, :failed, exit_status}`.
+  """
+  def get_state(date, observer, target, frame \\ "ECLIPJ2000") do
+    run_json("get_state.py", [date, to_string(observer), to_string(target), "--frame", frame])
   end
 
   def orbital_elements(date) do
@@ -43,18 +52,19 @@ defmodule AstroPlayground.Spicey do
     end
   end
 
+  @doc "UTC date -> ephemeris time. `{:ok, %{\"et\" => float}}` or an error tuple, as get_state/4."
   def str2et(date) do
-    sys_cmd "str2et", [date]
+    run_json("str2et.py", [date])
   end
 
   @doc """
   Samples the trajectory of `target` relative to `observer` (a barycenter, for
-  physically correct orbits) over [start, stop]. Returns `{json_string, 0}`;
-  stderr is kept separate so stdout is pure JSON for the caller to decode.
+  physically correct orbits) over [start, stop]. Returns `{:ok, map}`,
+  `{:error, :spice_error, map}` (e.g. no ephemeris coverage), or
+  `{:error, :failed, exit_status}`.
   """
   def trajectory(observer, target, start, stop, steps \\ 200, frame \\ "J2000", close \\ false) do
     args = [
-      @script_path <> "trajectory.py",
       to_string(observer),
       to_string(target),
       start,
@@ -65,8 +75,7 @@ defmodule AstroPlayground.Spicey do
       frame
     ]
 
-    args = if close, do: args ++ ["--close"], else: args
-    System.cmd(@cmd, args)
+    run_json("trajectory.py", if(close, do: args ++ ["--close"], else: args))
   end
 
   def code_from_name(name) do
@@ -86,9 +95,18 @@ defmodule AstroPlayground.Spicey do
   end
 
 
-  defp sys_cmd(script_name, _params \\ []) do
+  # Run a JSON CLI script (stderr kept separate so stdout is pure JSON).
+  defp run_json(script, args) do
+    case System.cmd(@cmd, [@script_path <> script | args]) do
+      {out, 0} -> {:ok, Jason.decode!(out)}
+      {out, @spice_error_exit} -> {:error, :spice_error, Jason.decode!(out)}
+      {_out, status} -> {:error, :failed, status}
+    end
+  end
+
+  defp sys_cmd(script_name, params) do
     System.cmd(@cmd,
-      [@script_path <> script_name <> ".py" | _params],
+      [@script_path <> script_name <> ".py" | params],
       stderr_to_stdout: true
     )
   end
