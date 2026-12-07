@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""check_sync.py — verify texture provenance agrees across the sources.
+
+Adding a texture touches three places that must stay in sync by hand:
+  * tools/textures/manifest.py  — fetch plan + provenance (the source of truth)
+  * priv/repo/seeds.exs         — the DB rows (Seeds.Tex.{sss,usgs,schenk})
+  * BODIES.md                   — the human-readable per-body rationale
+
+This joins the manifest to the seed calls by output FILENAME and flags drift:
+  ERROR  a filename seeded with no manifest entry (no provenance, unfetchable)
+  ERROR  fidelity disagreement (manifest vs seeds)
+  ERROR  kind/field disagreement (color->map, normal->normal, emissive->emissive)
+  ERROR  source-family vs seed-helper disagreement (sss/usgs/schenk)
+  WARN   a filename in the manifest but not seeded (fetchable, not yet a DB row)
+
+Pure stdlib + the import-only manifest module — runs on the host, no Docker.
+Exit 0 if no ERRORs (WARNs allowed), 1 if any ERROR, 2 on setup failure.
+
+Run from anywhere:  .claude/skills/add-texture/scripts/check_sync.py
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[4]
+MANIFEST_DIR = ROOT / "tools" / "textures"
+SEEDS = ROOT / "priv" / "repo" / "seeds.exs"
+
+# manifest `kind` -> the seeds / textures-schema field that should carry it
+KIND_FIELD = {"color": "map", "normal": "normal", "emissive": "emissive"}
+# seeds helper -> a substring that must appear in the manifest entry's `source`
+HELPER_SOURCE = {
+    "sss": "Solar System Scope",
+    "usgs": "USGS",
+    "schenk": "Cassini",  # the Schenk/Commons source string names Cassini ISS
+}
+
+TEX_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk)\((\w+)\s*,(.*)\)")
+FILE_RE = re.compile(r"(\w+):\s*\"([^\"]+\.(?:jpe?g|png|tif))\"")
+FID_RE = re.compile(r"fidelity:\s*:(\w+)")
+
+
+def load_manifest():
+    sys.path.insert(0, str(MANIFEST_DIR))
+    try:
+        import manifest
+    except Exception as e:  # noqa: BLE001
+        print(f"setup error: cannot import {MANIFEST_DIR}/manifest.py: {e}")
+        sys.exit(2)
+    by_file = {e["out"]: e for e in manifest.all_entries()}
+    return by_file, set(getattr(manifest, "UNOBTAINABLE", []))
+
+
+def load_seeds():
+    rows = []
+    for i, line in enumerate(SEEDS.read_text().splitlines(), 1):
+        m = TEX_RE.search(line)
+        if not m:
+            continue
+        helper, _var, rest = m.group(1), m.group(2), m.group(3)
+        fid = FID_RE.search(rest)
+        for field, fname in FILE_RE.findall(rest):
+            rows.append({
+                "helper": helper, "field": field, "file": fname,
+                "fidelity": fid.group(1) if fid else None, "line": i,
+            })
+    return rows
+
+
+def main():
+    by_file, _unobtainable = load_manifest()
+    seeds = load_seeds()
+    errors, warns = [], []
+    seeded = {r["file"] for r in seeds}
+
+    for r in seeds:
+        e = by_file.get(r["file"])
+        if e is None:
+            errors.append(
+                f"seeds.exs:{r['line']}  {r['file']} seeded via {r['helper']}() but has "
+                f"NO manifest entry — no provenance, cannot be re-fetched")
+            continue
+        if r["fidelity"] and e["fidelity"] and r["fidelity"] != e["fidelity"]:
+            errors.append(
+                f"seeds.exs:{r['line']}  {r['file']} fidelity :{r['fidelity']} "
+                f"!= manifest '{e['fidelity']}'")
+        want_field = KIND_FIELD.get(e["kind"])
+        if want_field and r["field"] != want_field:
+            errors.append(
+                f"seeds.exs:{r['line']}  {r['file']} is manifest kind '{e['kind']}' "
+                f"(expect field '{want_field}:') but seeded as '{r['field']}:'")
+        want_src = HELPER_SOURCE.get(r["helper"], "")
+        if want_src and want_src.lower() not in e["source"].lower():
+            errors.append(
+                f"seeds.exs:{r['line']}  {r['file']} seeded via {r['helper']}() but "
+                f"manifest source is '{e['source']}'")
+
+    for out, e in sorted(by_file.items()):
+        if out not in seeded:
+            warns.append(
+                f"manifest  {out} ({e['body']}, {e['kind']}, {e['fidelity']}) is "
+                f"fetchable but NOT seeded in seeds.exs")
+
+    for w in warns:
+        print(f"WARN   {w}")
+    for er in errors:
+        print(f"ERROR  {er}")
+    print()
+    print(f"{len(by_file)} manifest entries, {len(seeds)} seeded texture refs — "
+          f"{len(errors)} error(s), {len(warns)} warning(s).")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,167 @@
+---
+name: add-texture
+description: >-
+  Add or update a body's surface texture in AstroPlayground, honestly. Use when
+  a body should get imagery (a new moon from add-moon-system, the Sun+planets
+  finale, a better map for an existing body). Encodes the provenance + fidelity
+  discipline this project treats as load-bearing: find a legitimately-licensed
+  source, record license/attribution (CC BY credit is legally required), set
+  fidelity truthfully (real / partial / synthetic — never dress up invented or
+  enhanced imagery as measured data), wire the three sources that must agree
+  (manifest.py, seeds.exs, BODIES.md), fetch/process, and verify. Triggers:
+  "add a texture", "texture <body>", "give <moon> a surface map", "update the
+  <body> map", "is this texture real", "where did this texture come from",
+  "wire up imagery", "fetch textures".
+---
+
+# Add a texture (with provenance + fidelity honesty)
+
+This project renders on **real** ephemerides and holds its imagery to a matching
+standard: every texture records where it came from, under what license, and how
+honest it is. Two correctness dimensions make this more than a file copy:
+
+- **License is legal, not cosmetic.** Solar System Scope maps are **CC BY 4.0** —
+  credit is required *wherever the texture is shown*. Provenance columns
+  (`source` / `source_url` / `license` / `attribution`) carry that credit.
+- **Fidelity is honest, not flattering.** `real` = imagery-derived global mosaic;
+  `partial` = real mission data with gaps/one hemisphere/interpolation;
+  `synthetic` = artistic/procedural, **not measured surface**. Never label
+  invented or gap-filled imagery `real`. "A project built on real ephemerides
+  should not quietly present fiction as measurement."
+
+A body with **no** legitimate source stays **untextured** (renders as a bland
+sphere — non-fatal). Don't invent imagery to fill a gap; record it in the
+manifest's `UNOBTAINABLE` list so nobody re-researches it.
+
+## The three sources that must agree
+
+| Source | Role | What you add |
+|---|---|---|
+| `tools/textures/manifest.py` | fetch plan **+ provenance source of truth** | an entry in the right `TIER` list via `_sss` / `_usgs` / `_schenk` |
+| `priv/repo/seeds.exs` → `Seeds.Tex.*` | the DB rows | one `Seeds.Tex.{sss,usgs,schenk}(body, map:/normal:/emissive:, fidelity:)` call |
+| `BODIES.md` | human rationale | the body's `**Texture:**` / `**Normal source:**` lines |
+
+They are kept in sync **by hand** — so after wiring, run `scripts/check_sync.py`
+(below), which joins manifest↔seeds by filename and flags any drift.
+
+The processed images live in `assets/static/images/` and are **gitignored** (like
+kernels) — re-fetched on demand. You commit the three sources above, never the
+binaries.
+
+## Step 1 — Find a source, and decide its license + fidelity
+
+Prefer, in order, sources this project already trusts (each has a manifest helper):
+
+- **Solar System Scope** (`_sss`, CC BY 4.0) — the Sun, gas/ice giants (always
+  `synthetic`: no solid surface), and good inner-planet/Moon maps.
+- **USGS Astrogeology / Astropedia** (`_usgs`, public domain, mission-derived) —
+  real mosaics and DEMs for many solid bodies. GeoTIFF, often huge (use the ~1k
+  previews; full-res URLs live in `HIRES_NOTES`).
+- **Schenk 2014 Cassini enhanced-colour** (`_schenk`, NASA public domain via
+  Commons) — the mid-size Saturn icy moons. **Enhanced** colour (IR-GRN-UV
+  exaggerates real composition; the moons are near-neutral gray) — still `real`
+  data, but say "enhanced colour" in the attribution.
+
+Confirm the license explicitly (PD or an attribution-compatible CC license) and
+pick fidelity truthfully. If nothing legitimate exists, add the body to
+`UNOBTAINABLE` in `manifest.py` and stop — leave it untextured.
+
+## Step 2 — Add the manifest entry (provenance source of truth)
+
+In `tools/textures/manifest.py`, append to the fitting `TIER` list using the
+helper that matches the source. The `out` filename is what seeds.exs references
+and what lands in `assets/static/images/`:
+
+```python
+# color map, Schenk enhanced-colour Saturn moon:
+_schenk("Hyperion", 607, "<commons-path>.jpg", "hyperion_2k_color.jpg"),
+
+# USGS color; `mission` becomes part of source + attribution:
+_usgs("Hyperion", 607, "<ckan-download-url>", "hyperion_1k_color.jpg",
+      "partial", "Cassini ISS"),
+```
+
+`kind` defaults to `color`; pass `kind="normal"`/`"emissive"` for other maps.
+A **normal map from a DEM** needs `from_dem=True` (the tool *derives* it by
+elevation gradient — not a format conversion). Normal maps must end `.png`
+(JPEG artifacts corrupt the encoded vectors); color maps are `.jpg`.
+
+## Step 3 — Fetch + process
+
+```bash
+docker compose run --rm textures --list                 # preview the plan, fetch nothing
+docker compose run --rm textures --only Hyperion        # fetch just this body
+docker compose run --rm textures --tier 4               # or a whole tier
+docker compose run --rm textures --only Hyperion --force # re-fetch existing
+```
+
+The tooling (behind the compose `tools` profile) downloads with a browser UA +
+backoff (Commons/USGS rate-limit), transcodes GeoTIFF→JPEG via `gdal_translate`,
+downsamples to `max_width`, and derives normal maps from DEMs with numpy. Output
+goes to `assets/static/images/`. Missing fetches are non-fatal.
+
+## Step 4 — Seed the DB row (keep it in sync with the manifest)
+
+In `priv/repo/seeds.exs`, add a `Seeds.Tex` call for the body var (it must
+already exist — see the **add-moon-system** skill). Use the helper matching the
+manifest source; `map:` / `normal:` / `emissive:` filenames and `fidelity:` must
+**match the manifest entry exactly**:
+
+```elixir
+Seeds.Tex.schenk(hyperion, map: "hyperion_2k_color.jpg", fidelity: :real)
+Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC",
+  map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
+```
+
+The helper fills `source`/`source_url`/`license`/`attribution`/`resolution`; your
+fields override `map`/`normal`/`emissive`/`fidelity`. The field must match the
+map's `kind` (color→`map:`, normal→`normal:`, emissive→`emissive:`).
+
+## Step 5 — Document in BODIES.md
+
+Add/update the body's entry in the matching system section:
+
+```
+### Hyperion — SPICE `607` — satellite
+
+<one line on the body and why it looks this way>
+- **Texture:** NASA/Cassini enhanced-colour (Schenk 2014) — `real` (enhanced)
+- **Normal source:** none available.
+```
+
+## Step 6 — Verify
+
+```bash
+.claude/skills/add-texture/scripts/check_sync.py     # manifest <-> seeds drift (host, no Docker)
+docker compose run --rm app mix ecto.reset           # re-seed so the DB row exists
+```
+
+`check_sync.py` exits non-zero on any **ERROR** (a seeded file with no manifest
+provenance, or a fidelity/kind/source disagreement); **WARN**s (a fetchable map
+not yet seeded) don't fail. Then **use the verify-render skill** to screenshot
+the body and confirm the map actually wraps (single-body view, or `Focus body`
+in the system view). Check the texture reads right-side-up and isn't a bland
+sphere.
+
+## Step 7 — Commit (sources only)
+
+```bash
+git add tools/textures/manifest.py priv/repo/seeds.exs BODIES.md
+```
+
+Never commit `assets/static/images/*` — gitignored, re-fetched from the manifest.
+
+## Gotchas
+
+- **Three-way sync is manual.** `check_sync.py` is the guard; run it before
+  committing. A seeded filename with no manifest entry is an ERROR — it has no
+  recorded license and can't be re-fetched.
+- **Fidelity dishonesty is the cardinal sin.** Enhanced colour, gap-fill, and
+  single-hemisphere coverage are `partial`/documented, never silently `real`.
+  Artistic maps are `synthetic`.
+- **CC BY credit must survive to the UI.** The attribution isn't just a DB
+  column — it's shown via the body sidebar's texture provenance. Don't drop it.
+- **GeoTIFF can't reach a browser** — it must be transcoded; three.js/WebGL can't
+  decode TIFF. Normal maps stay PNG.
+- **No source ≠ a problem to force.** Untextured renders fine; `UNOBTAINABLE`
+  documents the dead end.
