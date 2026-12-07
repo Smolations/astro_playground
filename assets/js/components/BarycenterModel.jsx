@@ -49,6 +49,20 @@ const DEG2RAD = Math.PI / 180;
 // has its poles pointing sideways — that's the "bodies look tipped" bug (#1).
 const LOCAL_POLE = new THREE.Vector3(0, 1, 0);
 
+// Build the rotation carrying the mesh's body-fixed axes onto the body's real
+// ones. SphereGeometry + an equirectangular map put longitude 0 (map centre) on
+// local +X, north on local +Y, and 90°E on local -Z, so local +Z is
+// prime × pole. Matching all three fixes the rotational phase as well as the
+// tilt, so the right face points at the Sun at the epoch: Earth's day side,
+// and the Moon's near side toward Earth.
+function bodyFixedQuat(pole, prime) {
+  const p = pole.clone().normalize();
+  // Re-orthogonalize the meridian against the pole (cheap insurance).
+  const x = prime.clone().addScaledVector(p, -prime.dot(p)).normalize();
+  const z = new THREE.Vector3().crossVectors(x, p);
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, p, z));
+}
+
 // Scratch quaternion reused each frame to avoid per-frame allocation.
 const _spinQ = new THREE.Quaternion();
 
@@ -91,7 +105,7 @@ const NIGHT_LIGHTS_INTENSITY = 1.4;
 // Fraction of the scene ambient kept on a night-lit body's dark side. Ambient
 // exists so dark hemispheres still read; on Earth the city lights do that job,
 // and leaving full ambient on the day map makes night look like dusk.
-const NIGHT_AMBIENT_SCALE = 0.25;
+const NIGHT_AMBIENT_SCALE = 0.12;
 
 // Scratch vector for the per-frame view-space Sun direction.
 const _sunView = new THREE.Vector3();
@@ -355,6 +369,13 @@ export default class BarycenterModel extends React.Component {
     // legible ellipses and the system fills the frame, while enough obliquity
     // remains to read inclinations. A near-edge-on default made every system
     // look like a flat smear.
+    //
+    // Up is the ecliptic normal (+Z), as in SpheroidModel. OrbitControls orbits
+    // about camera.up, so with three's default +Y up, horizontal drags spun the
+    // view about an in-plane axis (nearly the Sun line at some epochs) instead
+    // of sweeping around the system. Must be set before the controls are built
+    // (ThreeModel calls this configurator first).
+    camera.up.set(0, 0, 1);
     camera.position.copy(DEFAULT_VIEW_OFFSET);
     camera.lookAt(new THREE.Vector3(0, 0, 0));
     return camera;
@@ -404,14 +425,19 @@ export default class BarycenterModel extends React.Component {
 
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(worldRadius, 48, 48), material);
 
-      // Tilt the spin axis to the body's true pole, expressed in ECLIPJ2000
-      // (the scene frame). Missing orientation → pole up (ecliptic north).
-      const tiltQuat = new THREE.Quaternion();
+      // Orient the body to its real IAU frame, expressed in ECLIPJ2000 (the
+      // scene frame), at the orientation epoch: pole for the tilt, prime meridian
+      // for the rotational phase. Pole only (older response) → tilt with an
+      // arbitrary phase. Missing orientation → pole up (ecliptic north).
       const pole =
         orientation && orientation.pole
           ? new THREE.Vector3(orientation.pole.x, orientation.pole.y, orientation.pole.z)
           : new THREE.Vector3(0, 0, 1);
-      tiltQuat.setFromUnitVectors(LOCAL_POLE, pole.normalize());
+      const prime = orientation && orientation.prime_meridian;
+      const phased = prime && Number.isFinite(orientation.et);
+      const tiltQuat = phased
+        ? bodyFixedQuat(pole, new THREE.Vector3(prime.x, prime.y, prime.z))
+        : new THREE.Quaternion().setFromUnitVectors(LOCAL_POLE, pole.normalize());
       mesh.quaternion.copy(tiltQuat);
 
       // deg/day; sign encodes prograde(+)/retrograde(-). No orientation → no spin.
@@ -419,6 +445,10 @@ export default class BarycenterModel extends React.Component {
         orientation && Number.isFinite(orientation.rotation_deg_per_day)
           ? orientation.rotation_deg_per_day
           : 0;
+      // Spin is measured from the orientation epoch (absolute), not the window
+      // start, so time of day stays real across window swaps and "Now" jumps.
+      // null → fall back to the window start (this.et0).
+      const spinEt0 = phased ? orientation.et : null;
 
       scene.add(mesh);
 
@@ -427,7 +457,7 @@ export default class BarycenterModel extends React.Component {
       locator.object3d.visible = this.guiSettings.markers;
       scene.add(locator.object3d);
 
-      return { orbit, mesh, locator, body, tiltQuat, spinRate, worldRadius };
+      return { orbit, mesh, locator, body, tiltQuat, spinRate, spinEt0, worldRadius };
     });
   };
 
@@ -587,7 +617,7 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
-      this.orbits.forEach(({ orbit, mesh, locator, tiltQuat, spinRate }) => {
+      this.orbits.forEach(({ orbit, mesh, locator, tiltQuat, spinRate, spinEt0 }) => {
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
@@ -598,8 +628,10 @@ export default class BarycenterModel extends React.Component {
         // untilted local pole (+Y), then tilt carries it to the real pole — so
         // the net rotation is about the true axis. Because the spin shares the
         // orbit's clock, a synchronous rotator (Moon, Io, Titan) keeps one face
-        // toward its primary instead of tumbling.
-        const spinAngle = spinRate * (this.et - this.et0) / 86400 * DEG2RAD;
+        // toward its primary instead of tumbling. tiltQuat already holds the
+        // real phase at spinEt0, so the face it keeps is the right one.
+        const ref = spinEt0 ?? this.et0;
+        const spinAngle = spinRate * (this.et - ref) / 86400 * DEG2RAD;
         _spinQ.setFromAxisAngle(LOCAL_POLE, spinAngle);
         mesh.quaternion.copy(tiltQuat).multiply(_spinQ);
       });

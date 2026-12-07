@@ -75,6 +75,10 @@ def pole_orientation(body, date='2026-01-01T00:00:00', frame='ECLIPJ2000'):
     'body': code,
     'frame': frame,
     'epoch': date,
+    # The epoch as ephemeris seconds, so a client can phase spin off the same
+    # `et` clock its trajectories use: angle(et) = wdot * (et - this) / 86400
+    # about `pole`, starting from `prime_meridian`.
+    'et': et,
     'pole': { 'x': pole[0], 'y': pole[1], 'z': pole[2] },
     'prime_meridian': { 'x': prime[0], 'y': prime[1], 'z': prime[2] },
     'rotation_deg_per_day': wdot,

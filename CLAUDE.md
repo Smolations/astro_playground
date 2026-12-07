@@ -99,6 +99,20 @@ the true axis. The key move: spin is phased off the **same `et` clock as the
 orbit**, so a synchronous rotator (Moon 13.18 °/day == its orbital rate, Io,
 Titan) keeps one face to its primary for free — no special-casing.
 
+**Rotational phase is real, not just rate (part of #28).** The orientation
+response also carries `prime_meridian` and the epoch as `et`. The mesh's base
+rotation maps all three body-fixed axes: texture lon 0 = local +X, north = +Y,
+90°E = −Z (`bodyFixedQuat`). Spin is measured from that absolute `et`, not
+from the window start, so the right longitudes face the Sun: Earth's day/night
+lines up with real local time, and the Moon shows its true near side, libration
+included. This stays correct across window swaps and "Now" jumps. It was checked
+against SPICE subsolar and sub-Earth points to about 0.1°. Before this, every
+body's phase was arbitrary (the Sun sat over South America at 00:00 UTC).
+
+The system-view camera's up is +Z (as in the body view), so OrbitControls
+orbits about the ecliptic normal: horizontal drags sweep east–west, and vertical
+drags tilt north–south.
+
 **Single-body view (`SpheroidModel` → `Spheroid.updatePosition`)** is about
 viewing one body in isolation, so it drops physical accuracy for consistent
 framing: a **fixed display tilt** (`BODY_DISPLAY_TILT_DEG`, same lean for every
