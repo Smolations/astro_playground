@@ -132,6 +132,12 @@ const setSlider = (page, selector, value) =>
       await page.mouse.move(x2, y2, { steps: n });
       await page.mouse.up();
       console.log('drag', JSON.stringify(step.drag));
+    } else if (step.wheel != null) {
+      // Mouse wheel at a point, e.g. to zoom: [x, y, deltaY] (negative = in).
+      const [wx, wy, dy] = step.wheel;
+      await page.mouse.move(wx, wy);
+      await page.mouse.wheel(0, dy);
+      console.log('wheel', JSON.stringify(step.wheel));
     } else if (step.eval != null) {
       console.log('eval', step.eval, '=>', JSON.stringify(await page.evaluate(step.eval)));
     } else if (step.log != null) {

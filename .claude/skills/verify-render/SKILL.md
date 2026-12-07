@@ -59,6 +59,7 @@ One key per step, executed in order:
 | `{"toggle":"Show markers"}` | toggle a lil-gui **checkbox** by label |
 | `{"slider":["#time_scale_range",5]}` | set a range/number input (React-safe) |
 | `{"drag":[500,400,800,400]}` | real mouse drag `[x1,y1,x2,y2,steps?]` — orbits the camera (e.g. swing round to a body's night side) |
+| `{"wheel":[500,400,-5000]}` | mouse wheel at a point `[x,y,deltaY]`; negative zooms in. A big value zooms until the focused body's zoom cap stops it (a repeatable close-up distance) |
 | `{"eval":"document.title"}` | evaluate an expression and log its value (great for asserting state) |
 | `{"log":"msg"}` | echo a marker into the run log |
 
@@ -120,3 +121,11 @@ barycenter `spice_id` as `observer` for physically-correct geometry.
   `Show ellipse guide`, `Animate?`, `Reset view`). If a click logs `NOT FOUND`,
   re-check the label text in `BarycenterModel.configureGUI` / `SpheroidModel`.
 - To crop a shot (e.g. just the time-scale control), pass `clip:[x,y,w,h]`.
+- **Reaching a night side:** OrbitControls orbits about world **+Y**, and at the
+  default epoch (2026-01-01) the Sun sits almost exactly on **−Y**. Horizontal
+  drags therefore circle the Sun–body line and never change the lit fraction;
+  use **vertical** drags. Rotation is `2π·dy / viewport height`, e.g. 180px ≈ 40°
+  at 1600px tall.
+- **Body-filling close-ups:** use a large square viewport (`1600x1600`), `Focus
+  body`, then a big `wheel` zoom-in to hit the zoom cap (3 body radii from centre
+  ≈ half the view height at fov 70), and `clip` a centred square to cut the UI.
