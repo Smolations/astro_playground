@@ -7,6 +7,7 @@ import ThreeModel from './ThreeModel';
 import QuantScale from '../three/lib/quant-scale';
 import util from '../three/util';
 import simSettings, { clearBaseEtPerWallSecond } from '../three/lib/sim-settings';
+import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
 // The isolated single-body view is a showcase, not a physics sim: it's about
@@ -20,6 +21,12 @@ const BODY_SPIN_SECONDS_PER_REV = 8;
 // Consistent display tilt (deg) for every body's pole — a recognizable "tilted
 // globe" lean, identical for all so the polar axis always reads the same angle.
 const BODY_DISPLAY_TILT_DEG = 23.4;
+
+// Key-light intensity at 1 AU. The view's brightness mode scales it by the
+// body's real distance from the Sun (three/lib/sunlight.js). The default mode
+// here is Showcase, so every body is bright on its day side.
+const BODY_SUN_INTENSITY = 1;
+const SUN_SPICE_ID = '10';
 
 const _axesHelper = Symbol('axesHelper');
 const _bodies = Symbol('bodies');
@@ -37,6 +44,8 @@ export default class SpheroidModel extends React.Component {
     };
 
     this.maps = {};
+    this.sunlight = createSunlightSettings('body');
+    this.sunAu = null; // real distance from the Sun; null for the Sun itself or if unknown
     this.guiSettings = {};
 
     const bodyRadii = [
@@ -94,7 +103,34 @@ export default class SpheroidModel extends React.Component {
       this.maps = {};
     }
 
+    // Real distance from the Sun, used only by the non-Showcase brightness
+    // modes. Best-effort: without it, the view stays in Showcase.
+    this.sunAu = await this.fetchSunDistanceAu();
+    if (this.sunAu) this.sunlight.readout = formatIrradiance(this.sunAu);
+
     this.setState({ loading: false });
+  }
+
+  // Heliocentric distance (AU) right now, from one Sun-relative state sample.
+  async fetchSunDistanceAu() {
+    const { info } = this.props;
+    const id = info && info.spice_id != null ? String(info.spice_id) : null;
+    if (!id || id === SUN_SPICE_ID || this.bodyType === 'star') return null;
+    const start = new Date().toISOString().replace(/\.\d+Z$/, '');
+    const stop = new Date(Date.now() + 86400 * 1000).toISOString().replace(/\.\d+Z$/, '');
+    try {
+      const res = await fetch('/api/trajectory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ observer: SUN_SPICE_ID, target: id, start, stop, steps: 2, frame: 'ECLIPJ2000', close: false }),
+      });
+      if (!res.ok) return null;
+      const s = (await res.json()).samples[0];
+      const au = Math.hypot(s.x, s.y, s.z) / AU_KM;
+      return au > 0 ? au : null;
+    } catch (e) {
+      return null;
+    }
   }
 
   applyDisplayTilt(body) {
@@ -139,6 +175,9 @@ export default class SpheroidModel extends React.Component {
     gui.add( this.guiSettings, 'animate' ).name('Animate?');
     // gui.add( params, 'lookAt', bodies ).name('Look at:');
 
+    // Same brightness controls as the system view; only the default differs.
+    if (this.sunAu) addSunlightControls(gui, this.sunlight);
+
     gui.open();
 
     return gui;
@@ -163,7 +202,8 @@ export default class SpheroidModel extends React.Component {
   }
 
   getVernalEquinoxDirectionalLight() {
-    const directionalLight = new THREE.DirectionalLight( 0xffffff, 1 );
+    const directionalLight = new THREE.DirectionalLight( 0xffffff, BODY_SUN_INTENSITY );
+    this.keyLight = directionalLight;
 
     // enforces initial vernal equinox position
     directionalLight.position.set(-10, 0, 0);
@@ -245,6 +285,11 @@ export default class SpheroidModel extends React.Component {
         // doesn't jump.
         spinRad += delta * spinRadPerSec * simSettings.timeScale;
         this[_body].updatePosition(spinRad);
+      }
+
+      // Brightness mode/compression apply live.
+      if (this.keyLight) {
+        this.keyLight.intensity = BODY_SUN_INTENSITY * falloffFactor(this.sunAu, this.sunlight);
       }
 
       controls.update();
