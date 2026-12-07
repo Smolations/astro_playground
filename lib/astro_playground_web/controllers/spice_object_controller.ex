@@ -2,9 +2,7 @@ defmodule AstroPlaygroundWeb.SpiceObjectController do
   use AstroPlaygroundWeb, :controller
   use OpenApiSpex.ControllerSpecs
 
-  alias AstroPlayground.Spicey
   alias AstroPlayground.SpiceObjects
-  alias AstroPlayground.SpiceObjects.SpiceObject
   alias AstroPlaygroundWeb.Schemas
 
   action_fallback AstroPlaygroundWeb.FallbackController

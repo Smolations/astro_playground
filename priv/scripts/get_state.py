@@ -1,57 +1,34 @@
-import sys, argparse
+import argparse
 
 import mod_dir
-import elixir_format as fmt
-from meta_kernel import load as load_mk, unload as unload_mk
+import cli
 import naif
 
 epi = '\n'.join([
-  'Outputs an Elixir map with keys:  x, y, z, dx, dy, dz',
-  '',
-  'Units are km and km/sec.',
+  'Outputs JSON: {"x", "y", "z", "dx", "dy", "dz"}, the state of TARGET',
+  'relative to OBSERVER. Units are km and km/s.',
+  'See modules/cli.py for the error contract.',
 ])
 
 parser = argparse.ArgumentParser(
   formatter_class=argparse.RawDescriptionHelpFormatter,
-  description='Get position and state vectors for given observer and target bodies.',
+  description='Get the state vector of a target body relative to an observer.',
   epilog=epi
 )
-parser.add_argument('date', metavar='date',
-                    help='a utc date')
-parser.add_argument('obs', metavar='observer',
-                    help='name of primary (observing) body/barycenter')
-parser.add_argument('targ', metavar='target',
-                    help='name of orbiting (target) body/barycenter')
-parser.add_argument('--frame', default='J2000',
-                    help='frame of reference')
+parser.add_argument('date', help='a UTC date')
+parser.add_argument('observer', help='observing body/barycenter (name or NAIF id)')
+parser.add_argument('target', help='target body/barycenter (name or NAIF id)')
+parser.add_argument('--frame', default='ECLIPJ2000', help='frame of reference')
 parser.add_argument('--abcorr', default='LT+S',
                     choices=['NONE', 'LT', 'LT+S', 'CN', 'CN+S', 'XLT', 'XLT+S', 'XCN', 'XCN+S'],
-                    help='aberrational correction method')
-
+                    help='aberration correction')
 args = parser.parse_args()
 
 
-meta_kernel_name = 'meta_kernel'
-
-
-def get_state():
-    #
-    # Load the kernels that this program requires.  We
-    # will need:
-    #
-    load_mk( meta_kernel_name )
-
-    # get state
-    state = naif.get_state( args.date, args.obs, args.targ )
-
-    #
-    # Display the results.
-    #
-    print( fmt.state_map(state) )
-
-
-    unload_mk( meta_kernel_name )
+def compute():
+  s = naif.get_state( args.date, args.observer, args.target, args.frame, args.abcorr )
+  return { 'x': s[0], 'y': s[1], 'z': s[2], 'dx': s[3], 'dy': s[4], 'dz': s[5] }
 
 
 if __name__ == '__main__':
-    get_state()
+  cli.run(compute)

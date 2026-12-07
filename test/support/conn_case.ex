@@ -1,38 +1,58 @@
 defmodule AstroPlaygroundWeb.ConnCase do
   @moduledoc """
-  This module defines the test case to be used by
-  tests that require setting up a connection.
+  Case template for **request specs**: tests that send real HTTP requests
+  through the full endpoint (plugs, router pipelines, controller) and assert on
+  what a client actually receives: status, headers, decoded JSON.
 
-  Such tests rely on `Phoenix.ConnTest` and also
-  import other functionality to make it easier
-  to build common datastructures and query the data layer.
+  Conventions:
 
-  Finally, if the test case interacts with the database,
-  it cannot be async. For this reason, every test runs
-  inside a transaction which is reset at the beginning
-  of the test unless the test case is marked as async.
+    * Use literal paths (`get(conn, "/api/objects?type=planet")`). Route helpers
+      are deliberately not imported, so a changed route breaks its spec.
+    * Never call controller functions directly.
+    * Check JSON responses against the OpenAPI spec with `assert_spec/2`, so
+      the docs at `/api/docs` can't drift from real responses.
+
+  Each test runs in a DB sandbox transaction that is rolled back afterwards.
   """
 
   use ExUnit.CaseTemplate
 
   using do
     quote do
-      # Import conveniences for testing with connections
-      use Phoenix.ConnTest
-      import AstroPlaygroundWeb.Router.Helpers
+      import Plug.Conn
+      import Phoenix.ConnTest
+      import AstroPlaygroundWeb.ConnCase
+      import AstroPlayground.Fixtures
 
-      # The default endpoint for testing
       @endpoint AstroPlaygroundWeb.Endpoint
     end
   end
 
-
   setup tags do
-    :ok = Ecto.Adapters.SQL.Sandbox.checkout(AstroPlayground.Repo)
-    unless tags[:async] do
-      Ecto.Adapters.SQL.Sandbox.mode(AstroPlayground.Repo, {:shared, self()})
-    end
-    {:ok, conn: Phoenix.ConnTest.build_conn()}
+    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(AstroPlayground.Repo, shared: not tags[:async])
+    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+
+    conn =
+      Phoenix.ConnTest.build_conn()
+      |> Plug.Conn.put_req_header("accept", "application/json")
+
+    {:ok, conn: conn}
   end
 
+  @doc """
+  Assert `value` (a decoded JSON response) conforms to the OpenAPI schema with
+  the given title (e.g. "ObjectsResponse"), as served at /api/openapi.
+  Returns `value` so it can be piped.
+  """
+  def assert_spec(value, schema_title) do
+    OpenApiSpex.TestAssertions.assert_schema(value, schema_title, AstroPlaygroundWeb.ApiSpec.spec())
+    value
+  end
+
+  @doc "POST a JSON body to `path` (sets the content type)."
+  def post_json(conn, path, body) do
+    conn
+    |> Plug.Conn.put_req_header("content-type", "application/json")
+    |> Phoenix.ConnTest.dispatch(AstroPlaygroundWeb.Endpoint, :post, path, Jason.encode!(body))
+  end
 end

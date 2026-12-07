@@ -153,7 +153,7 @@ defmodule AstroPlayground.Kernels do
     else
       File.mkdir_p!(Path.dirname(dest))
 
-      case Req.get(@url_root <> "/" <> file, into: File.stream!(dest), receive_timeout: 600_000) do
+      case Req.get(@url_root <> "/" <> file, [into: File.stream!(dest), receive_timeout: 600_000] ++ req_options()) do
         {:ok, %{status: 200}} ->
           IO.puts("downloaded:  " <> dest)
 
@@ -169,13 +169,18 @@ defmodule AstroPlayground.Kernels do
     end
   end
 
+  # Extra Req options for every NAIF request. Empty in dev/prod; tests set
+  # `plug: {Req.Test, AstroPlayground.Kernels}` (config/test.exs) so they can
+  # stub NAIF's responses with no network.
+  defp req_options, do: Application.get_env(:astro_playground, :kernels_req_options, [])
+
   defp check(file) do
     status = head_status(@url_root <> "/" <> file)
     %{file: file, status: status, ok: status == 200, required: required?(file)}
   end
 
   defp head_status(url) do
-    case Req.head(url, retry: false, receive_timeout: 30_000) do
+    case Req.head(url, [retry: false, receive_timeout: 30_000] ++ req_options()) do
       {:ok, %{status: status}} -> status
       {:error, _reason} -> :error
     end
@@ -380,7 +385,7 @@ defmodule AstroPlayground.Kernels do
   end
 
   defp list_bsp(dir) do
-    case Req.get(@url_root <> "/" <> dir <> "/", retry: false, receive_timeout: 30_000) do
+    case Req.get(@url_root <> "/" <> dir <> "/", [retry: false, receive_timeout: 30_000] ++ req_options()) do
       {:ok, %{status: 200, body: body}} ->
         ~r/href="([a-z]+\d+[a-z]*\.bsp)"/i
         |> Regex.scan(to_string(body))
@@ -394,7 +399,7 @@ defmodule AstroPlayground.Kernels do
   defp fetch_cmt(file) do
     url = @url_root <> "/" <> String.replace_suffix(file, ".bsp", ".cmt")
 
-    case Req.get(url, retry: false, receive_timeout: 30_000) do
+    case Req.get(url, [retry: false, receive_timeout: 30_000] ++ req_options()) do
       {:ok, %{status: 200, body: body}} -> to_string(body)
       _ -> nil
     end
