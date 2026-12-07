@@ -17,19 +17,30 @@ defmodule AstroPlayground.Spicey do
     System.cmd(@cmd, [@script_path <> "size_and_shape.py", to_string(id)])
   end
 
+  # orientation.py's exit status when the body has no orientation model in the
+  # loaded kernels (no PCK rotation constants / PM) -- e.g. Nereid.
+  @orientation_no_data_exit 3
+
   @doc """
   Real body orientation (spin axis, prime meridian, rotation rate) in the given
-  frame. Returns `{json_string, 0}`; stderr is kept separate for clean JSON.
+  frame. stderr is kept separate so stdout is clean JSON.
+
+  Returns:
+
+    * `{:ok, map}` -- the decoded orientation
+    * `{:error, :no_orientation_data, map}` -- the body has no orientation data
+      in the loaded kernels; `map` is the script's structured error
+      (`error`, `message`, `body`, `spice_error`)
+    * `{:error, :spice_failed, exit_status}` -- any other script failure
   """
   def orientation(id, date \\ "2026-01-01T00:00:00", frame \\ "ECLIPJ2000") do
-    System.cmd(@cmd, [
-      @script_path <> "orientation.py",
-      to_string(id),
-      "--date",
-      date,
-      "--frame",
-      frame
-    ])
+    args = [@script_path <> "orientation.py", to_string(id), "--date", date, "--frame", frame]
+
+    case System.cmd(@cmd, args) do
+      {out, 0} -> {:ok, Jason.decode!(out)}
+      {out, @orientation_no_data_exit} -> {:error, :no_orientation_data, Jason.decode!(out)}
+      {_out, status} -> {:error, :spice_failed, status}
+    end
   end
 
   def str2et(date) do

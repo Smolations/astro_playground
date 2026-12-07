@@ -51,6 +51,18 @@ def get_orientation(body_id, date='2018-12-30T00:00:00'):
   return data
 
 
+class NoOrientationData(Exception):
+  # The body has no orientation model in the loaded kernels: no PCK rotation
+  # constants (pxform -> SPICE(FRAMEDATANOTFOUND)) or no PM (bodvcd ->
+  # SPICE(KERNELVARNOTFOUND)) -- e.g. Nereid and most irregular moons. Raised in
+  # place of the raw SpiceyError so callers can tell "no data for this body"
+  # apart from a genuine failure.
+  def __init__(self, code, spice_error):
+    self.code = code
+    self.spice_error = spice_error
+    super().__init__( 'no orientation data for body %s (%s)' % (code, spice_error) )
+
+
 def pole_orientation(body, date='2026-01-01T00:00:00', frame='ECLIPJ2000'):
   # Real body orientation from the IAU body-fixed frame. Returns direction
   # vectors in `frame` (not a quaternion) to sidestep every quaternion-
@@ -60,13 +72,19 @@ def pole_orientation(body, date='2026-01-01T00:00:00', frame='ECLIPJ2000'):
   et = spiceypy.str2et( date )
   code = int(body) if str(body).lstrip('-').isdigit() else spiceypy.bodn2c( body )
 
-  [_frcode, frname] = spiceypy.cidfrm( code )        # e.g. IAU_EARTH
-  rot = spiceypy.pxform( frname, frame, et )         # body-fixed -> frame
+  # Only the body-fixed frame / PM lookups map to "no data"; an error above
+  # (bad date or name) still propagates as a real failure.
+  try:
+    [_frcode, frname] = spiceypy.cidfrm( code )      # e.g. IAU_EARTH
+    rot = spiceypy.pxform( frname, frame, et )       # body-fixed -> frame
+    [_dim, pm] = spiceypy.bodvcd( code, 'PM', 3 )
+  except SpiceyError as e:
+    spiceypy.reset()
+    raise NoOrientationData( code, getattr(e, 'short', '') or str(e) )
 
   pole = spiceypy.mxv( rot, [0.0, 0.0, 1.0] )        # north pole (spin axis)
   prime = spiceypy.mxv( rot, [1.0, 0.0, 0.0] )       # prime meridian direction
 
-  [_dim, pm] = spiceypy.bodvcd( code, 'PM', 3 )
   wdot = pm[1]                                        # deg/day; sign = spin sense
 
   obliquity = math.degrees( math.acos( max(-1.0, min(1.0, pole[2])) ) )
