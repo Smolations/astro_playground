@@ -1,0 +1,29 @@
+{
+  "about": "Every system and body linked from the home page (GET /api/home_manifest) loads with no page errors and draws something.",
+  "steps": [
+    {
+      "manifestRoutes": [
+        "systems",
+        "bodies"
+      ],
+      "steps": [
+        {
+          "waitFor": "probe.ready() || /Failed to load/.test(document.body.innerText)",
+          "timeout": 60000
+        },
+        {
+          "name": "view loads",
+          "assert": "!/Failed to load/.test(document.body.innerText)"
+        },
+        {
+          "name": "canvas renders",
+          "assert": "probe.nonEmpty()"
+        },
+        {
+          "name": "bodies have a finite size and position",
+          "assert": "probe.bodiesOk()"
+        }
+      ]
+    }
+  ]
+}

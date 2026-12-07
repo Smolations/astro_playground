@@ -1,0 +1,193 @@
+{
+  "about": "Single-body showcase view: consistent framing, fixed display tilt and Showcase lighting for every body, with the spin pinned at 0 so shots repeat exactly. Not physical: real tilt, phase and lighting are the system view's job (review/system.json, review/daynight.json).",
+  "tags": [
+    "body"
+  ],
+  "steps": [
+    {
+      "goto": "@Earth"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-earth",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Spin pinned at 0: North America faces the camera, with the Pacific on the left.",
+        "Badge: Real imagery."
+      ]
+    },
+    {
+      "goto": "@Luna"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-luna",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Grey, cratered surface; the badge reads Real imagery."
+      ]
+    },
+    {
+      "goto": "@Jupiter"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-jupiter",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Cloud bands run parallel to the equator (perpendicular to the tilted pole).",
+        "The badge reads Synthetic (a stylised map, labelled honestly)."
+      ]
+    },
+    {
+      "goto": "@Saturn"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-saturn",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Soft tan bands parallel to the equator. There are no rings; this view doesn't model them yet.",
+        "The badge reads Synthetic."
+      ]
+    },
+    {
+      "goto": "@Sol"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-sun",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Mottled orange surface.",
+        "KNOWN ISSUE: the Sun is shaded like a planet (a dark right side from the key light) and isn't self-lit; deferred to the Sun + planets finale (#4). Fail only if it looks worse than this."
+      ]
+    },
+    {
+      "goto": "@Pluto"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-pluto",
+      "check": [
+        "Same framing as every other body: centred globe, pole leaning the same fixed display tilt (23.4\u00b0) toward the upper right.",
+        "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
+        "No texture seam, pinch at the poles, or stretching.",
+        "Grey imagery plus a speckled fill where New Horizons had no coverage; the badge reads Partial coverage.",
+        "Received about 1/1271 of Earth's (36 AU), but Showcase keeps it fully lit."
+      ]
+    },
+    {
+      "goto": "@Earth"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "drag": [
+        500,
+        400,
+        700,
+        400
+      ]
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-earth-swept-east",
+      "check": [
+        "A 90\u00b0 sweep east\u2013west: the camera now faces the key light, so the disc is fully lit.",
+        "East Asia, Indonesia and Australia face the camera; the pole still leans the same way.",
+        "No terminator and no dark band across the disc."
+      ]
+    },
+    {
+      "drag": [
+        500,
+        300,
+        500,
+        500
+      ]
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "body-earth-swept-north",
+      "check": [
+        "A 90\u00b0 tilt toward a pole: the view looks along the tilted axis, and the shadow boundary cuts across the disc.",
+        "The polar cap and Asia read correctly, with no pinch or swirl where the texture converges at the pole.",
+        "The axes helper lines are consistent with the tilt (blue is ecliptic north)."
+      ]
+    }
+  ]
+}

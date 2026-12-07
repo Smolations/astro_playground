@@ -68,7 +68,7 @@ Real orbits **precess** (they don't close). We don't force loops — we stream:
 
 - **`assets/js/three/models/orbit.js` (the `Orbit` class)** holds a contiguous
   sample buffer, interpolates position with **Catmull-Rom cubic** (`positionAtEt`)
-  to avoid polygonal orbits, renders a **rolling trail** with a fading tail, and
+  to avoid polygonal orbits, renders a **rolling trail** with a fading tail (a clock jump such as **Now** is backfilled from the buffer, so it never draws a straight chord), and
   can draw an opt-in **best-fit ellipse guide** (mu-free least-squares fit —
   shows the real path departing the ideal ellipse = perturbations visualized).
 - **`assets/js/components/BarycenterModel.jsx`** is the animated system view. It
@@ -222,12 +222,37 @@ returns 404 `no_orientation_data`) or a JSON 500, never an HTML MatchError page.
 (`frame` defaults to ECLIPJ2000, aberration LT+S); with only `date`, it returns
 `{given, et}`.
 
-## Testing (#33)
+## Testing (#33, #34)
+
+**`scripts/test.sh` is the one entry point.** With no arguments it maps every
+file changed against `main` (committed, uncommitted and untracked) through
+`scripts/test-map.txt` and runs only the suites those files need. It prints the
+choice and why; `--dry-run` shows it without running anything.
+
+```
+scripts/test.sh                  # minimal suites for this branch's changes
+scripts/test.sh --dry-run        # show the choice only
+scripts/test.sh backend spice    # explicit suites; also e2e:<thread>, review:<set>, all
+```
+
+| Suite | What | Cost |
+|---|---|---|
+| `backend` | `mix test`: unit tests, request specs, mix task tests | ~1 s |
+| `spice` | `mix test --only spice`: SPICE truth tests | ~4 s, needs kernels |
+| `e2e` | Tier 1 headless assertions (`e2e/*.json`, see `e2e/README.md`) | ~10 s per scene; smoke is ~1 min |
+| `review` | Tier 2 shots + per-shot checklists (`review/*.json`, see `review/README.md`) | ~2 min, plus judgement |
+
+`backend`, `spice` and `e2e` fail the run; `review` never does. Review prints a
+contact sheet (`tmp/review/<stamp>/index.html`) and a `report.md` to walk.
+**Use the change-based default.** Don't run the review for changes that can't
+affect rendering (the map already skips it). When a change touches the
+render path, walk the review set it selects and fill in `report.md`.
+
+The raw backend commands, if needed:
 
 ```
 docker compose exec -e MIX_ENV=test app mix test                  # unit + request specs (~1s, no kernels)
 docker compose exec -e MIX_ENV=test app mix test --include spice  # + SPICE truth tests (needs kernels, ~4s)
-docker compose exec -e MIX_ENV=test app mix test --only spice
 ```
 
 - **Request specs** (`test/astro_playground_web/requests/`) send real requests
@@ -252,9 +277,10 @@ docker compose exec -e MIX_ENV=test app mix test --only spice
   `:kernels_req_options` config in `config/test.exs`).
 - Fixtures are in `test/support/fixtures.ex` (`object/1`, `barycenter/1`,
   `orbit/2`, `texture/2`).
-- **Run only the suites a change needs.** Backend-only changes (`lib/`,
-  `priv/scripts/`) run these; they don't need render screenshots. The master
-  `scripts/test.sh` with change-based selection is #34.
+- **New work adds tests where it can:** a request spec or unit test for
+  backend changes, an e2e assertion for render behaviour that can be measured,
+  and review shots with checklists for what only eyes can judge. Break the code
+  once to make sure a new assertion can fail.
 
 ## Frontend map (`assets/js/`)
 
@@ -275,14 +301,18 @@ Barycenter DB ids: Solar System 1, Mercury 2 … Uranus 8, Neptune 9, Pluto 10.
 
 ## Verifying renders (headless Playwright)
 
-Use the **`verify-render` skill** (`.claude/skills/verify-render/`, issue #9) —
-it packages the container recipe as a parameterized driver. Write a `steps.json`
-(goto / wait / shot / gui / follow / toggle / slider / eval), run
-`scripts/run.sh <steps.json> <out-dir>`, then Read the PNGs. It joins the compose
-network, uses swiftshader (software WebGL), waits ~9s per scene, filters the
-benign semantic-ui-react `defaultProps`/`findDOMNode` noise, and exits non-zero on
-a real `PAGEERROR`. See the skill's `SKILL.md` for the step vocabulary, DB-id
-lookups, and SPICE spot-checks. (Playwright pinned to `v1.48.0` to match the image.)
+Use the **`verify-render` skill** (`.claude/skills/verify-render/`, issue #9)
+for ad-hoc checks. The driver it uses is the same one the e2e and review suites
+use: `scripts/render/` (`run.sh`, `shot.js`, `page-helpers.js`). Write a spec
+(goto / waitFor / shot / gui / select / set / follow / toggle / drag / wheel /
+eval / assert), run `scripts/render/run.sh <spec.json|dir> <out-dir>`, then
+Read the PNGs. It joins the compose network, uses swiftshader (software WebGL),
+filters the benign semantic-ui-react `defaultProps`/`findDOMNode` noise, and
+exits non-zero on a failed assertion or a real `PAGEERROR`. In dev builds the
+live view is `window.__astro` (`three/lib/test-hook.js`), and `probe.*` pins the
+clock and measures the scene; see `e2e/README.md`. Playwright is pinned to
+`v1.48.0` to match the image. Anything worth keeping becomes an e2e assertion
+or a review shot, not a scratch file.
 
 Also verify trajectories directly:
 `docker compose exec app python3 -c "import spiceypy as s; s.furnsh('priv/kernels/meta_kernels/meta_kernel.tm'); print(s.spkezr('705', s.str2et('2026-01-01'), 'ECLIPJ2000','NONE','7'))"`

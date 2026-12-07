@@ -1,0 +1,126 @@
+{
+  "about": "System-view controls: Focus frames the followed body and zoom stops at its cap; Now jumps the clock (and the lighting) to the real current time without a straight-line trail across the jump; Earth's night lights are off in daylight and on at night.",
+  "steps": [
+    {
+      "goto": "@Earth Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "toggle": "Animate?"
+    },
+    {
+      "name": "Animate? unchecked pauses the clock",
+      "assert": "__astro.model.guiSettings.animate",
+      "equals": false
+    },
+    {
+      "select": [
+        "Follow",
+        "Luna"
+      ]
+    },
+    {
+      "wait": 500
+    },
+    {
+      "gui": "Focus body"
+    },
+    {
+      "wait": 1500
+    },
+    {
+      "name": "Focus frames the Moon at 4.5 radii",
+      "assert": "probe.framing().distance",
+      "approx": 4.5,
+      "tol": 0.05
+    },
+    {
+      "name": "Focus centres on the Moon",
+      "assert": "probe.framing().offTarget",
+      "max": 0.01
+    },
+    {
+      "name": "zoom cap is 3 radii (one diameter of clearance)",
+      "assert": "probe.framing().minDistance",
+      "approx": 3,
+      "tol": 0.01
+    },
+    {
+      "wheel": [
+        500,
+        400,
+        -20000
+      ]
+    },
+    {
+      "wait": 800
+    },
+    {
+      "name": "a hard zoom-in stops at the cap",
+      "assert": "probe.framing().distance",
+      "approx": 3,
+      "tol": 0.05
+    },
+    {
+      "name": "before Now, the clock is at the default epoch (months from today)",
+      "assert": "probe.etOffsetFromNow()",
+      "min": 1000000
+    },
+    {
+      "gui": "Now"
+    },
+    {
+      "waitFor": "__astro.model.startUtc !== '2026-01-01T00:00:00'",
+      "timeout": 30000
+    },
+    {
+      "name": "Now moves the clock to the current time",
+      "assert": "probe.etOffsetFromNow()",
+      "max": 120
+    },
+    {
+      "eval": "probe.pin(probe.utcIn(10))"
+    },
+    {
+      "name": "10 days after the Now jump, the Moon's trail is a real arc",
+      "assert": "probe.trail('Luna').points",
+      "min": 100
+    },
+    {
+      "name": "... that follows the orbit, with no straight chord across the jump",
+      "assert": "probe.trail('Luna').maxStep",
+      "max": 0.05
+    },
+    {
+      "name": "after Now, Earth's lighting is today's real subsolar point",
+      "assert": "probe.subsolarError(probe.nowUtc())",
+      "max": 0.5
+    },
+    {
+      "eval": "probe.nightLights('Earth').then(r => (window.nl = r))"
+    },
+    {
+      "name": "night lights: enough daylight samples",
+      "assert": "nl.dayN",
+      "min": 200
+    },
+    {
+      "name": "night lights: enough night samples",
+      "assert": "nl.nightN",
+      "min": 200
+    },
+    {
+      "name": "night lights are off on the day side (factor 0)",
+      "assert": "nl.dayMax",
+      "max": 6
+    },
+    {
+      "name": "night lights are on on the dark side (factor 1)",
+      "assert": "nl.nightLitFraction",
+      "min": 0.02
+    }
+  ]
+}

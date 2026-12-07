@@ -7,6 +7,7 @@ import Locator from '../three/lib/marker';
 import util from '../three/util';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 import simSettings, { setBaseEtPerWallSecond } from '../three/lib/sim-settings';
+import { exposeForTests } from '../three/lib/test-hook';
 
 const DEFAULT_START_UTC = '2026-01-01T00:00:00';
 // NAIF id for the Sun — fetched as an extra trajectory to drive real lighting.
@@ -609,8 +610,10 @@ export default class BarycenterModel extends React.Component {
     }
   }
 
-  renderScene = ({ scene, camera, controls, renderer }) => {
+  renderScene = (three) => {
+    const { scene, camera, controls, renderer } = three;
     const clock = new THREE.Clock();
+    exposeForTests({ view: 'system', model: this, ...three });
 
     // Initial cap for the default follow (Barycenter); refreshed on each switch.
     this.updateMinDistance(controls);

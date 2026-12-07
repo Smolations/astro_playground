@@ -1,0 +1,41 @@
+{
+  "about": "Sunlight brightness modes (three/lib/sunlight.js) set the expected light for a known distance from the Sun, and the compression k persists from the system view to the body view.",
+  "steps": [
+    { "goto": "@Jupiter Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "name": "system view opens in Compressed", "assert": "probe.light().mode", "equals": "Compressed" },
+    { "name": "Jupiter is about 5.2 AU from the Sun", "assert": "probe.light().au", "min": 4.9, "max": 5.5 },
+    { "name": "readout states the literal ratio and distance",
+      "assert": "/^1\\/2\\d of Earth's \\(5\\.\\d\\d AU\\)$/.test(__astro.model.sunlight.readout)" },
+
+    { "select": ["Brightness", "Showcase"] },
+    { "wait": 300 },
+    { "eval": "(window.base = probe.light())" },
+
+    { "select": ["Brightness", "True"] },
+    { "wait": 300 },
+    { "name": "True: Sun light falls off as 1/r²",
+      "assert": "probe.light().sun / base.sun * probe.light().au ** 2", "approx": 1, "tol": 0.002 },
+    { "name": "True: ambient falls off with it (same lit:dark contrast)",
+      "assert": "probe.light().ambient / base.ambient * probe.light().au ** 2", "approx": 1, "tol": 0.002 },
+    { "name": "Compression k is disabled outside Compressed",
+      "assert": "[...document.querySelectorAll('.lil-gui .controller')].find(c => c.querySelector('.name').textContent === 'Compression k').classList.contains('disabled')" },
+
+    { "select": ["Brightness", "Compressed"] },
+    { "set": ["Compression k", 0.5] },
+    { "wait": 300 },
+    { "name": "Compressed, k = 0.5: (1/r²)^0.5 = 1/r",
+      "assert": "probe.light().sun / base.sun * probe.light().au", "approx": 1, "tol": 0.002 },
+    { "name": "k is saved", "assert": "localStorage.getItem('astro.sunCompression')", "equals": "0.5" },
+
+    { "goto": "@Earth" },
+    { "waitFor": "probe.ready('body')", "timeout": 60000 },
+    { "name": "k carries over to the body view", "assert": "__astro.model.sunlight.compression", "equals": 0.5 },
+    { "name": "body view opens in Showcase", "assert": "probe.light().mode", "equals": "Showcase" },
+    { "name": "Showcase: lit as if at 1 AU", "assert": "probe.light().sun", "approx": 1, "tol": 1e-9 },
+    { "select": ["Brightness", "True"] },
+    { "wait": 300 },
+    { "name": "body view, True: key light is 1/r² at Earth's distance today",
+      "assert": "probe.light().sun * probe.light().au ** 2", "approx": 1, "tol": 0.002 }
+  ]
+}

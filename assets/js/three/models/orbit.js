@@ -11,6 +11,10 @@ import * as THREE from 'three';
 // The optional guide is the best-fit focus-at-origin ellipse of the current
 // samples (a mu-free least-squares fit), i.e. the "ideal" ellipse the real path
 // departs from — an honest depiction of perturbations, off by default.
+// When the clock jumps, the gap is backfilled at about this many points per
+// trail span (one period), i.e. about 1° of orbit per point.
+const TRAIL_BACKFILL_STEPS = 360;
+
 export default class Orbit {
   constructor({ scale, color = 0x5588ff, guideColor = 0xff3399, trailSeconds } = {}) {
     this.scale = scale;
@@ -112,12 +116,26 @@ export default class Orbit {
   // ~one period so the trail always shows roughly the current orbit.
   updateTrail(et) {
     const t = this._trail;
-    const last = t[t.length - 1];
-    if (last && et <= last.et) return; // paused / no time advanced
+    let last = t[t.length - 1];
+    if (last && et === last.et) return; // paused / no time advanced
+
+    const span = this._trailSecondsOverride != null ? this._trailSecondsOverride : this._trailSpanEt;
+
+    // The clock can jump: "Now", a pinned clock, or a frame at a high time
+    // scale. Pushing only the new point would draw a straight chord across the
+    // orbit. Restart the trail on a backward jump or one longer than the trail;
+    // otherwise backfill the gap from the buffer so the trail follows the orbit.
+    if (last && (et < last.et || et - last.et > span)) {
+      t.length = 0;
+      last = null;
+    }
+    const step = span / TRAIL_BACKFILL_STEPS;
+    const b = this.bounds();
+    const from = last ? last.et : Math.max(et - span, b ? b.startEt : et);
+    for (let e = from + step; e < et; e += step) t.push({ et: e, v: this.positionAtEt(e) });
 
     t.push({ et, v: this.positionAtEt(et) });
 
-    const span = this._trailSecondsOverride != null ? this._trailSecondsOverride : this._trailSpanEt;
     const cutoff = et - span;
     while (t.length > 2 && t[0].et < cutoff) t.shift();
     while (t.length > this._trailMax) t.shift();

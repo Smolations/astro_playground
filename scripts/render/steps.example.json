@@ -1,0 +1,17 @@
+[
+  { "goto": "@Earth Barycenter" },
+  { "waitFor": "probe.ready('system')", "timeout": 60000 },
+  { "eval": "probe.pin('2026-01-01T00:00:00')" },
+  { "shot": "earthmoon-overview" },
+
+  { "select": ["Follow", "Luna"] },
+  { "wait": 500 },
+  { "gui": "Focus body" },
+  { "wait": 1500 },
+  { "shot": "luna-focus" },
+  { "name": "Focus frames the Moon at 4.5 radii", "assert": "probe.framing().distance", "approx": 4.5, "tol": 0.05 },
+
+  { "gui": "Now" },
+  { "waitFor": "__astro.model.startUtc !== '2026-01-01T00:00:00'" },
+  { "shot": "luna-now" }
+]
