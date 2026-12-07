@@ -13,7 +13,13 @@ defmodule AstroPlayground.Orbits.Orbit do
 
   @doc false
   def changeset(orbit, attrs) do
+    # attrs used to be ignored entirely, so Orbits.create_orbit/1 could never
+    # set the edge it was asked to create (#33).
     orbit
+    |> cast(attrs, [:barycenter_id, :orbiting_id])
+    |> validate_required([:barycenter_id, :orbiting_id])
+    |> foreign_key_constraint(:barycenter_id)
+    |> foreign_key_constraint(:orbiting_id)
     |> unique_constraint([:barycenter_id, :orbiting_id])
   end
 end

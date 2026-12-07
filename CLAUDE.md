@@ -236,9 +236,17 @@ docker compose exec -e MIX_ENV=test app mix test --only spice
   (`ConnCase` doesn't import them). Validate every JSON response against the
   OpenAPI spec with `assert_spec(body, "SchemaTitle")`.
 - **`:spice` tests** (`use AstroPlayground.SpiceCase`) hit the real kernels
-  through `priv/scripts`. They're excluded by default, and fail fast if kernels
-  are missing. They pin known truths: Mercury 7.00°, the Moon ~5.1°, Earth's
-  obliquity 23.44°, radii and GM, and `get_state` direction.
+  through `priv/scripts`. They're excluded by default. They pin known truths:
+  Mercury 7.00°, the Moon ~5.1°, Earth's obliquity 23.44°, radii and GM, and
+  `get_state` direction. If any kernel is missing, `KernelFilesTest` fails
+  **once per missing kernel** (all of them in one run), and the data tests skip
+  rather than fail with noise.
+- **Mix task tests** (`test/mix/tasks/`) cover every `mix astro.*` task.
+  Preflight, check and upgrade use a fake NAIF (`AstroPlayground.NaifStub`:
+  listings plus `.cmt` coverage). Doctor and upgrade use temp dirs through the
+  `:kernels_paths` app env, so they never touch the real kernels,
+  `meta_kernel.tm` or `kernels.ex`. Manifest is a `:spice` test, and it writes
+  to a temp `--out`.
 - **Unit tests** cover `AstroPlayground.Kernels`: manifest ↔ `meta_kernel.tm`
   sync, name parsing, and preflight with NAIF stubbed via `Req.Test` (the
   `:kernels_req_options` config in `config/test.exs`).

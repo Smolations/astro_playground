@@ -20,6 +20,8 @@ defmodule AstroPlayground.Kernels do
 
   @url_root "https://naif.jpl.nasa.gov/pub/naif/generic_kernels"
   @kernel_dir "priv/kernels"
+  @meta_kernel "priv/kernels/meta_kernels/meta_kernel.tm"
+  @manifest_source "lib/astro_playground/kernels.ex"
 
   # Extensions of kernels that actually get furnsh'd. A 404 on one of these is
   # fatal to setup; anything else is provenance/metadata and only warns.
@@ -76,7 +78,18 @@ defmodule AstroPlayground.Kernels do
   def url_root, do: @url_root
 
   @doc "Local mirror path for a manifest entry."
-  def dest(file), do: Path.join([File.cwd!(), @kernel_dir, file])
+  def dest(file), do: Path.join(Path.expand(path(:kernel_dir)), file)
+
+  # Filesystem locations, overridable (tests point them at a temp dir so the
+  # download / upgrade paths can run end to end without touching real kernels
+  # or rewriting tracked files):
+  #
+  #   config :astro_playground, :kernels_paths,
+  #     kernel_dir: "...", meta_kernel: "...", manifest_source: "..."
+  defp path(key) do
+    defaults = [kernel_dir: @kernel_dir, meta_kernel: @meta_kernel, manifest_source: @manifest_source]
+    Application.get_env(:astro_playground, :kernels_paths, []) |> Keyword.get(key, defaults[key])
+  end
 
   @doc "True if `file` is a furnsh'd kernel (a 404 on it should abort setup)."
   def required?(file), do: Path.extname(file) in @required_exts
@@ -203,8 +216,6 @@ defmodule AstroPlayground.Kernels do
 
   # ——— Kernel version detection & opt-in upgrade (issue #7) ———
 
-  @meta_kernel "priv/kernels/meta_kernels/meta_kernel.tm"
-  @manifest_source "lib/astro_playground/kernels.ex"
 
   # human labels for the NAIF family prefixes we use
   @family_names %{
@@ -233,7 +244,7 @@ defmodule AstroPlayground.Kernels do
   the manifest — leaving the old kernel file on disk. Aborts if coverage regresses.
   """
   def upgrade(old_rel, new_rel, target_year \\ 2026) do
-    tracked = [@meta_kernel, @manifest_source]
+    tracked = [path(:meta_kernel), path(:manifest_source)]
 
     unless Enum.any?(tracked, &String.contains?(File.read!(&1), old_rel)) do
       Mix.raise(

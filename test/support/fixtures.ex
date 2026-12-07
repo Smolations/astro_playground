@@ -4,7 +4,7 @@ defmodule AstroPlayground.Fixtures do
   fixtures also work in `:spice` tests that hit the real kernels.
   """
 
-  alias AstroPlayground.{Orbits, Repo, SpiceObjects, Textures}
+  alias AstroPlayground.{Orbits, SpiceObjects, Textures}
 
   def object(attrs \\ %{}) do
     {:ok, obj} =
@@ -21,8 +21,8 @@ defmodule AstroPlayground.Fixtures do
 
   @doc "An orbit edge: `orbiting` orbits `barycenter`."
   def orbit(barycenter, orbiting) do
-    # Orbit.changeset casts nothing, so set the foreign keys directly.
-    Repo.insert!(%Orbits.Orbit{barycenter_id: barycenter.id, orbiting_id: orbiting.id})
+    {:ok, orbit} = Orbits.create_orbit(%{barycenter_id: barycenter.id, orbiting_id: orbiting.id})
+    orbit
   end
 
   def texture(object, attrs \\ %{}) do

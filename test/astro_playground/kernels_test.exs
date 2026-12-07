@@ -52,12 +52,7 @@ defmodule AstroPlayground.KernelsTest do
   end
 
   describe "preflight/1 (NAIF stubbed, no network)" do
-    defp stub_statuses(statuses) do
-      Req.Test.stub(Kernels, fn conn ->
-        file = String.replace_prefix(conn.request_path, URI.parse(Kernels.url_root()).path <> "/", "")
-        Plug.Conn.send_resp(conn, Map.get(statuses, file, 200), "")
-      end)
-    end
+    defp stub_statuses(statuses), do: AstroPlayground.NaifStub.stub(statuses, 200)
 
     test "ok when every file is reachable" do
       stub_statuses(%{})

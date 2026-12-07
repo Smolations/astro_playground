@@ -16,7 +16,7 @@ defmodule AstroPlaygroundWeb do
     quote do
       use Phoenix.Controller, namespace: AstroPlaygroundWeb
       import Plug.Conn
-      import AstroPlaygroundWeb.Gettext
+      use Gettext, backend: AstroPlaygroundWeb.Gettext
       import AstroPlaygroundWeb.Router.Helpers
       alias AstroPlaygroundWeb.Router.Helpers, as: Routes
     end
@@ -36,7 +36,7 @@ defmodule AstroPlaygroundWeb do
       import Phoenix.HTML
 
       import AstroPlaygroundWeb.ErrorHelpers
-      import AstroPlaygroundWeb.Gettext
+      use Gettext, backend: AstroPlaygroundWeb.Gettext
       alias AstroPlaygroundWeb.Router.Helpers, as: Routes
     end
   end
