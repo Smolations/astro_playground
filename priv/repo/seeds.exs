@@ -344,7 +344,10 @@ Seeds.Tex.sss(neptune, map: "neptune_2k_color.jpg", fidelity: :synthetic)
 Seeds.Tex.sss(mercury, map: "mercury_2k_color.jpg", fidelity: :real)
 # Venus is Magellan radar backscatter, not visible-light albedo (cloud-hidden).
 Seeds.Tex.sss(venus,   map: "venus_2k_color.jpg",   fidelity: :real)
-Seeds.Tex.sss(earth,   map: "earth_daymap_2k_color.jpg", normal: "earth_2k_normal.png", fidelity: :real)
+# Earth's night-lights map is the emissive layer; the system view shows it only
+# on the side facing away from the Sun (see BarycenterModel day/night blend).
+Seeds.Tex.sss(earth,   map: "earth_daymap_2k_color.jpg", normal: "earth_2k_normal.png",
+  emissive: "earth_nightmap_2k.jpg", fidelity: :real)
 Seeds.Tex.sss(luna,    map: "moon_2k_color.jpg",    fidelity: :real)
 Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg",    fidelity: :real)
 
