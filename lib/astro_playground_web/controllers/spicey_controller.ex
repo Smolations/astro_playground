@@ -64,14 +64,35 @@ defmodule AstroPlaygroundWeb.SpiceyController do
 
   operation :get_orientation,
     summary: "Body orientation",
-    description: "Spin axis / prime meridian / rotation at the default epoch, in ECLIPJ2000.",
+    description: "Spin axis / prime meridian / rotation at the default epoch, in ECLIPJ2000. Bodies with no orientation model in the loaded kernels (no PCK rotation constants, e.g. Nereid and most irregular moons) return 404 with an `OrientationError` body.",
     parameters: [spice_object_id: [in: :path, description: "Database id", type: :integer, required: true, example: 37]],
-    responses: [ok: {"Orientation", "application/json", Schemas.Orientation}]
+    responses: [
+      ok: {"Orientation", "application/json", Schemas.Orientation},
+      not_found: {"No orientation data for this body", "application/json", Schemas.OrientationError},
+      internal_server_error: {"SPICE orientation lookup failed", "application/json", Schemas.OrientationError}
+    ]
 
   def get_orientation(conn, %{"spice_object_id" => spice_object_id}) do
     object = SpiceObjects.get_object!(spice_object_id)
-    {result, 0} = Spicey.orientation(object.spice_id)
-    json(conn, Jason.decode!(result))
+
+    case Spicey.orientation(object.spice_id) do
+      {:ok, data} ->
+        json(conn, data)
+
+      {:error, :no_orientation_data, error} ->
+        conn
+        |> put_status(:not_found)
+        |> json(Map.put(error, "spice_id", object.spice_id))
+
+      {:error, :spice_failed, status} ->
+        conn
+        |> put_status(:internal_server_error)
+        |> json(%{
+          error: "orientation_failed",
+          message: "SPICE orientation lookup failed (exit status #{status})",
+          spice_id: object.spice_id
+        })
+    end
   end
 
   operation :trajectory,

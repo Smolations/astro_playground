@@ -166,6 +166,33 @@ defmodule AstroPlaygroundWeb.Schemas do
     })
   end
 
+  defmodule OrientationError do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "OrientationError",
+      description: "Returned instead of an Orientation when it can't be computed. `no_orientation_data` (404): the body has no orientation model in the loaded kernels (no PCK rotation constants / prime meridian). `orientation_failed` (500): any other SPICE failure.",
+      type: :object,
+      properties: %{
+        error: %Schema{type: :string, enum: ["no_orientation_data", "orientation_failed"]},
+        message: %Schema{type: :string},
+        spice_id: %Schema{type: :integer, description: "NAIF id of the body"},
+        body: %Schema{type: :integer, description: "NAIF id SPICE resolved (404 only)"},
+        spice_error: %Schema{type: :string, description: "SPICE short error, e.g. SPICE(FRAMEDATANOTFOUND) (404 only)"}
+      },
+      required: [:error, :message],
+      example: %{
+        "error" => "no_orientation_data",
+        "message" => "no orientation data for this body",
+        "body" => 802,
+        "spice_id" => 802,
+        "spice_error" => "SPICE(FRAMEDATANOTFOUND)"
+      }
+    })
+  end
+
   defmodule TrajectoryRequest do
     @moduledoc false
     require OpenApiSpex
