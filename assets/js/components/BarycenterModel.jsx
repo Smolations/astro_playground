@@ -5,6 +5,7 @@ import ThreeModel from './ThreeModel';
 import Orbit from '../three/models/orbit';
 import Locator from '../three/lib/marker';
 import util from '../three/util';
+import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 import simSettings, { setBaseEtPerWallSecond } from '../three/lib/sim-settings';
 
 const DEFAULT_START_UTC = '2026-01-01T00:00:00';
@@ -91,24 +92,9 @@ const FOCUS_SECONDS = 0.8;
 // visible terminator/phase instead of washing the dark side flat.
 const AMBIENT_INTENSITY = 0.2;
 
-// Sunlight intensity at 1 AU (Earth's distance); other systems scale from it.
+// Sunlight intensity at 1 AU (Earth's distance). Other systems scale from it
+// by the view's brightness mode (three/lib/sunlight.js).
 const SUN_INTENSITY = 1.3;
-const AU_KM = 149597870.7;
-// Received sunlight falls off as 1/r². Taken literally, the spread is
-// unviewable (Mercury about 6.6× Earth's, Neptune about 1/900, i.e. near-black),
-// so the default view raises it to this power: brightness = (1/r²)^k. With
-// k = 0.25, Jupiter is about 0.44×, Saturn 0.32×, Neptune 0.18× and Mercury
-// 1.6×. Outer systems read as dimmer but stay legible. The "True brightness"
-// toggle uses k = 1 (the literal falloff).
-const BRIGHTNESS_EXPONENT = 0.25;
-
-// "6.6× Earth" / "1/900 of Earth": a readout of the literal irradiance ratio.
-function formatIrradiance(e) {
-  if (e >= 0.5 && e < 2) return `${e.toFixed(2)}× Earth's`; // near 1 AU: show the seasonal swing
-  if (e >= 1) return `${e.toFixed(e >= 10 ? 0 : 1)}× Earth's`;
-  const inv = 1 / e;
-  return `1/${inv >= 10 ? Math.round(inv) : inv.toFixed(1)} of Earth's`;
-}
 // Distance to park the directional Sun light — only its direction matters.
 const SUN_LIGHT_DIST = 50;
 
@@ -187,10 +173,9 @@ export default class BarycenterModel extends React.Component {
     this.et = 0;             // continuous ephemeris clock
     // timeScale is global (top-center TimeScaleControl) — not a per-view knob.
     this.guiSettings = {
-      animate: true, follow: 'Barycenter', markers: false, guide: false, trueBrightness: false,
+      animate: true, follow: 'Barycenter', markers: false, guide: false,
     };
-    this.sunReadout = { text: '' }; // GUI readout of the real irradiance ratio
-    this._readoutKey = '';
+    this.sunlight = createSunlightSettings('system');
     this._lastGuide = false;
     this._lastMarkers = false;
     this._followName = 'Barycenter';
@@ -382,12 +367,9 @@ export default class BarycenterModel extends React.Component {
     gui.add({ now: () => this.jumpTo(this.nowUtc()) }, 'now').name('Now');
     gui.add(this.guiSettings, 'markers').name('Show markers');
     gui.add(this.guiSettings, 'guide').name('Show ellipse guide');
-    if (this.sunSamples) {
-      // Literal 1/r² sunlight instead of the compressed default. The readout
-      // states the real irradiance either way.
-      gui.add(this.guiSettings, 'trueBrightness').name('True brightness');
-      gui.add(this.sunReadout, 'text').name('Sunlight').listen().disable();
-    }
+    // Brightness mode + compression, applied live in the render loop. Only
+    // when the real Sun is lit (not the Solar-System view's fixed key light).
+    if (this.sunSamples) addSunlightControls(gui, this.sunlight);
     gui.open();
     return gui;
   };
@@ -570,18 +552,11 @@ export default class BarycenterModel extends React.Component {
   // Ambient scales too, so the lit:dark contrast stays the same as at Earth
   // rather than flattening as the Sun light dims.
   applySunFalloff(au) {
-    const irradiance = 1 / (au * au); // relative to Earth (1 AU)
-    const k = this.guiSettings.trueBrightness ? 1 : BRIGHTNESS_EXPONENT;
-    const f = Math.pow(irradiance, k);
+    const f = falloffFactor(au, this.sunlight);
     this.sunLight.intensity = SUN_INTENSITY * f;
     this.ambientLight.intensity = AMBIENT_INTENSITY * f;
-
-    // Readout: refresh only when the displayed text would change.
-    const text = `${formatIrradiance(irradiance)} (${au.toFixed(au < 10 ? 2 : 1)} AU)`;
-    if (text !== this._readoutKey) {
-      this._readoutKey = text;
-      this.sunReadout.text = text;
-    }
+    const text = formatIrradiance(au);
+    if (text !== this.sunlight.readout) this.sunlight.readout = text;
   }
 
   // Begin a dolly that frames the followed body. No-op when following the

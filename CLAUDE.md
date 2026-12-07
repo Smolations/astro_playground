@@ -133,14 +133,22 @@ just the system view zoomed in. All in `BarycenterModel`:
   real phases/terminators. Ambient is low (`AMBIENT_INTENSITY`) so the dark side
   reads. Skipped for the Solar-System barycenter (observer `'0'`, Sun ≈ centre),
   which keeps a fixed key light.
-- **Distance falloff (#28 item 2).** Sun and ambient intensity scale with the
-  system's heliocentric distance (barycenter→Sun, recomputed each frame), by
-  `(1/r²)^BRIGHTNESS_EXPONENT`. k = 0.25 by default: Neptune is about 0.18×
-  Earth's and Mercury about 1.6×, so outer systems are dimmer but legible. The
-  **True brightness** GUI toggle uses k = 1 (Neptune 1/900, effectively black).
-  A **Sunlight** readout always states the literal ratio and AU. The Solar
-  System barycenter view keeps its fixed key light; a real point light at the
-  Sun is deferred to the Sun + planets finale (#4).
+- **Sunlight brightness modes (#28 item 2), both views.** These live in
+  `three/lib/sunlight.js`. Sun and ambient intensity scale with the body's or
+  system's real distance from the Sun. The **Sunlight** GUI folder sets the mode:
+  - **Showcase:** lit as if at 1 AU.
+  - **Compressed:** `(1/r²)^k`, with a live **Compression k** slider. k
+    defaults to 0.25: Neptune about 0.18×, Mercury about 1.6×.
+  - **True:** the literal 1/r²; Neptune at 1/900 is effectively black.
+
+  A **Received** readout always states the literal ratio and AU. Both views offer
+  every mode; only the pre-selected one differs (`DEFAULT_MODE`: system =
+  Compressed, body = Showcase). k is one shared setting persisted to localStorage
+  (`astro.sunCompression`); the mode is not persisted. The system view takes its
+  distance from barycenter→Sun each frame, and the body view from one
+  Sun-relative sample at mount. The Solar System barycenter view keeps its fixed
+  key light; a real point light at the Sun is deferred to the Sun + planets
+  finale (#4).
 - **Focus body** (GUI button). Dollies the camera to frame the *followed* body at
   a lit 3/4 angle (`FRAME_RADII`, offset off the Sun direction by
   `FOCUS_SUN_AZIMUTH_DEG`), eased over `FOCUS_SECONDS` via `Clock.getDelta` +
