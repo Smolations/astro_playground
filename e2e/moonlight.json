@@ -1,0 +1,34 @@
+{
+  "about": "Moonlight on Earth and earthshine on the Moon (#28 item 5). Each is scaled by the Lambert phase of the source as seen from the target, compared here with SPICE geometry, comes from the source's true direction, and lights only the night hemisphere facing the source (measured from pixels). Dates are 2026 lunar phases inside the first loaded window.",
+  "steps": [
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+
+    { "eval": "probe.reflectedVsSpice('2026-01-03T10:03:00', 'Earth', '399', '301').then(r => (window.full = r))" },
+    { "name": "full moon: SPICE agrees it's full (Lambert phase > 0.98)", "assert": "full.expectedPhase", "min": 0.98 },
+    { "name": "full moon: moonlight phase matches SPICE", "assert": "full.phase - full.expectedPhase", "approx": 0, "tol": 0.005 },
+    { "name": "moonlight comes from the Moon's true direction", "assert": "full.dirErrorDeg", "max": 0.5 },
+    { "eval": "probe.reflectedVsSpice('2026-01-03T10:03:00', 'Luna', '301', '399').then(r => (window.fullE = r))" },
+    { "name": "full moon: no earthshine (Earth is new, seen from the Moon)", "assert": "fullE.phase", "max": 0.02 },
+
+    { "eval": "probe.reflectedVsSpice('2026-01-18T19:52:00', 'Earth', '399', '301').then(r => (window.newM = r))" },
+    { "name": "new moon: no moonlight", "assert": "newM.phase", "max": 0.02 },
+    { "eval": "probe.reflectedVsSpice('2026-01-18T19:52:00', 'Luna', '301', '399').then(r => (window.newE = r))" },
+    { "name": "new moon: full earthshine", "assert": "newE.phase", "min": 0.98 },
+    { "name": "new moon: earthshine phase matches SPICE", "assert": "newE.phase - newE.expectedPhase", "approx": 0, "tol": 0.005 },
+    { "name": "earthshine comes from Earth's true direction", "assert": "newE.dirErrorDeg", "max": 0.5 },
+
+    { "eval": "probe.reflectedVsSpice('2026-01-26T04:47:00', 'Earth', '399', '301').then(r => (window.q1 = r))" },
+    { "name": "first quarter: phase matches SPICE", "assert": "q1.phase - q1.expectedPhase", "approx": 0, "tol": 0.005 },
+    { "name": "first quarter: about 1/π of full (Lambert), not the 1/2 illuminated fraction", "assert": "q1.phase", "min": 0.27, "max": 0.37 },
+
+    { "eval": "probe.pin('2026-01-10T15:48:00')" },
+    { "eval": "probe.reflectedSplit('Earth').then(r => (window.sE = r))" },
+    { "name": "quarter moon, Earth: enough night samples facing the Moon", "assert": "sE.facingN", "min": 50 },
+    { "name": "quarter moon, Earth: enough night samples facing away", "assert": "sE.awayN", "min": 50 },
+    { "name": "quarter moon: Earth's night side facing the Moon is moonlit, the far side isn't", "assert": "sE.facingMean / Math.max(sE.awayMean, 1)", "min": 2 },
+    { "eval": "probe.reflectedSplit('Luna').then(r => (window.sM = r))" },
+    { "name": "quarter moon, Moon: enough night samples each way", "assert": "Math.min(sM.facingN, sM.awayN)", "min": 50 },
+    { "name": "quarter moon: the Moon's night side facing Earth has earthshine, the far side doesn't", "assert": "sM.facingMean / Math.max(sM.awayMean, 1)", "min": 2 }
+  ]
+}

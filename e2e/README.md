@@ -19,6 +19,7 @@ run's output dir (`tmp/e2e/<stamp>/FAIL-*.png`).
 | `smoke.json` | Every system and body linked from the home page (`/api/home_manifest`) loads with no page error, draws something, and has finite body sizes and positions. |
 | `physics.json` | With the clock pinned, Earth's rendered subsolar point and the Moon's sub-Earth point (near side, libration included) match SPICE to 0.5°. They usually agree to under 0.1°. |
 | `lighting.json` | Each brightness mode sets the expected Sun and ambient intensity for a known distance (1/r², (1/r²)^k, 1 AU). Also covers the Received readout, and k persisting from the system view to the body view. |
+| `moonlight.json` | Moonlight on Earth and earthshine on the Moon at 2026 full, quarter and new moons. The phase matches the Lambert phase of SPICE's geometry, the direction matches SPICE to 0.5°, a quarter is about 1/π of full, and pixels show only the night hemisphere facing the source is lit. |
 | `controls.json` | Focus frames at 4.5 radii and the zoom cap stops at 3. Now moves the clock to the real time, with correct lighting and a trail that doesn't cut a chord across the jump. The night-lights factor is 0 in daylight and 1 at night, measured from pixels. |
 
 The API contract is covered by the backend suite (#33), not here.
@@ -39,8 +40,8 @@ Assertions evaluate JavaScript in the page and compare the result with
 ```
 
 `probe.*` (`scripts/render/page-helpers.js`) does the measuring: `pin(utc)`,
-`pinSpin(rad)`, `subsolarError`, `subPointError`, `light()`, `framing()`,
-`trail(name)`, `nightLights()`, `nonEmpty()`, `bodiesOk()`, `etOf(utc)`,
+`pinSpin(rad)`, `look(body, from)`, `subsolarError`, `subPointError`, `light()`,
+`framing()`, `trail(name)`, `nightLights()`, `reflectedVsSpice`, `reflectedSplit`, `nonEmpty()`, `bodiesOk()`, `etOf(utc)`,
 `etOffsetFromNow()`, `utcIn(days)`. It reads the live view through
 `window.__astro`, a dev-only test seam (`assets/js/three/lib/test-hook.js`)
 that holds the view's model, scene, camera, controls, renderer, gui and THREE.

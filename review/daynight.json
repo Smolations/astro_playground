@@ -1,5 +1,5 @@
 {
-  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right.",
+  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically.",
   "tags": [
     "daynight",
     "system",
@@ -93,7 +93,7 @@
         "The China coast is lit (about 08:00 local); India is still dark (about 05:30).",
         "City lights only on the dark side (India, the Gulf, Europe at the edge) and none in the daylight.",
         "The lights fade in over a soft twilight band at the terminator, not along a hard line.",
-        "The dark side is dark but legible: land is faintly visible, not grey haze."
+        "The dark side is dark but legible: two days before full moon it's moonlit, so land and ocean show faintly (navy ocean, grey land) without looking like daylight."
       ]
     },
     {
@@ -116,10 +116,10 @@
         1000
       ],
       "check": [
-        "Fully dark disc centred on Europe and Africa at local midnight.",
+        "A fully dark disc centred on Europe and Africa at local midnight, moonlit (two days before full moon).",
         "Dense city lights across Europe, the Nile delta and coastal West Africa; the US East Coast at the left edge.",
-        "No daylight anywhere and no grey wash; the ocean is near black.",
-        "Greenland and the Sahara are faintly visible as lighter land."
+        "Moonlight, not daylight: a navy ocean, a dim grey Sahara and Greenland, and the city lights clearly the brightest thing on the disc.",
+        "No hard edges or patches in the moonlight; it's smooth across the disc."
       ]
     },
     {
@@ -145,7 +145,8 @@
         "Terminator roughly vertical through North America: dusk. The Pacific and the West Coast are in daylight on the left; the eastern US is dark on the right.",
         "The terminator cuts the continent near 90\u2013100\u00b0W, and the Rockies are still lit (00:00 UTC is 16:00 PST, 19:00 EST).",
         "City lights across the eastern US, Mexico and South America; none in the daylit west.",
-        "The terminator leans: northern Canada is darker than the tropics (northern winter)."
+        "The terminator leans: northern Canada is darker than the tropics (northern winter).",
+        "The night side is moonlit (dim navy ocean, faint land) and still clearly darker than the day side across the terminator."
       ]
     },
     {
@@ -176,7 +177,7 @@
         1000
       ],
       "check": [
-        "Looking down on the Arctic: the polar region is in polar night (December), with the lit hemisphere toward the bottom.",
+        "Looking down on the Arctic: the polar region is in polar night (December), with the lit hemisphere toward the bottom. The near-full moon (high in the northern sky in January) lights the ice a dim grey.",
         "Alaska, Kamchatka and Japan are near the lit edge; northern Europe and Asia are dark with city lights.",
         "Nothing odd at the pole itself: no pinch, swirl or seam where the texture converges."
       ]
@@ -204,6 +205,118 @@
         "Looking up at Antarctica: the whole continent is in daylight (southern summer, polar day).",
         "Australia and New Zealand are near the top edge; the night side is only a thin dark crescent at the bottom.",
         "No pinch, swirl or seam at the south pole."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-03T10:03:00')"
+    },
+    {
+      "eval": "probe.look('Earth', 'antisun', 3.2)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "earth-night-full-moon",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Full moon. Earth's whole night disc is moonlit: the ocean is a dim blue, and land and snow (North America, Alaska) are faintly legible.",
+        "It's still unmistakably night: the city lights dominate and nothing looks like daylight or dusk.",
+        "Clearly brighter than the new-moon shot below."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-10T15:48:00')"
+    },
+    {
+      "eval": "probe.look('Earth', 'antisun', 3.2)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "earth-night-quarter-moon",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "Last quarter. The moonlight is faint (about 1/3 of full) and only on the RIGHT half of the disc, which faces the Moon.",
+        "The left half is as dark as the new-moon shot; the city lights are unchanged."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-18T19:52:00')"
+    },
+    {
+      "eval": "probe.look('Earth', 'antisun', 3.2)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "earth-night-new-moon",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "New moon. No moonlight: the ocean is near black and land shows only through its city lights.",
+        "Noticeably darker than the full-moon shot, but the disc edge and continents near the city lights still read faintly (the ambient floor)."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-21T00:00:00')"
+    },
+    {
+      "eval": "probe.look('Luna', 'Earth', 3.2)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "moon-crescent-earthshine",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "The Moon as seen from Earth two days after new moon: a thin, bright crescent along one limb (the sunward one).",
+        "The rest of the disc glows with earthshine (Leonardo's 'ashen glow'), with the dark maria clearly picked out.",
+        "The earthshine is bluish-grey and far dimmer than the crescent, with no hard line where it meets the twilight band."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-10T15:48:00')"
+    },
+    {
+      "eval": "probe.look('Luna', 'antisun', 3.2)"
+    },
+    {
+      "wait": 300
+    },
+    {
+      "shot": "moon-night-quarter",
+      "clip": [
+        300,
+        300,
+        1000,
+        1000
+      ],
+      "check": [
+        "The Moon's night side at last quarter (Earth is half-lit, seen from the Moon): faint earthshine on the LEFT half, the near side facing Earth, with Mare Crisium near the left limb.",
+        "The right half (the far side, facing away from Earth) is black."
       ]
     }
   ]

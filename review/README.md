@@ -23,7 +23,7 @@ A review never fails the test run. The verdict is a judgement.
 
 | Set | Shots |
 |---|---|
-| `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. |
+| `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. Then moonlight and earthshine at full, quarter and new moons, plus the crescent Moon's ashen glow. |
 | `system.json` | Earth, Jupiter (with ellipse guides), Saturn and Pluto overviews, pinned 20 days into the window so the trails show, plus a Moon Focus close-up. |
 | `body.json` | The single-body showcase for Earth, the Moon, Jupiter, Saturn, the Sun and Pluto, with the spin pinned at 0. Then Earth swept east–west and toward a pole. |
 
@@ -71,6 +71,7 @@ A feature that's only partly checkable automatically says so here.
 | Every home-page link loads | **Fully automatic:** `smoke` (no page errors, draws, finite bodies) | none |
 | Real tilt and rotational phase (system view) | `physics`: subsolar and sub-Earth points within 0.5° of SPICE | **Partly:** `daynight`, the texture lines up with the geography and has no seams or pinching |
 | Day/night and city lights | `controls`: the lights factor is 0 in daylight and 1 at night (from pixels) | **Partly:** `daynight`, twilight softness, a legible dark side, no grey haze |
+| Moonlight and earthshine | `moonlight`: phase and direction vs SPICE; only the source-facing night hemisphere is lit (pixels) | **Partly:** `daynight` moonlight shots, how strong it reads, that night still looks like night, the ashen glow |
 | Sunlight brightness modes | `lighting`: intensity per mode at a known AU; k persists across views | **Partly:** `system` and `body`, outer systems dim but legible, the Received readout |
 | Focus and zoom cap | `controls`: 4.5 radii framing and a 3-radius cap | **Mostly automatic:** `system` luna-focus framing |
 | Now | `controls`: clock at real time, lighting, trail continuity | none |
