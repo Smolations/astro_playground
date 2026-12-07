@@ -124,6 +124,14 @@ const setSlider = (page, selector, value) =>
     } else if (step.slider != null) {
       const [s, v] = step.slider;
       console.log('slider', s, v, '->', await setSlider(page, s, v));
+    } else if (step.drag != null) {
+      // Real mouse drag, e.g. to orbit the camera: [x1, y1, x2, y2, steps?].
+      const [x1, y1, x2, y2, n = 20] = step.drag;
+      await page.mouse.move(x1, y1);
+      await page.mouse.down();
+      await page.mouse.move(x2, y2, { steps: n });
+      await page.mouse.up();
+      console.log('drag', JSON.stringify(step.drag));
     } else if (step.eval != null) {
       console.log('eval', step.eval, '=>', JSON.stringify(await page.evaluate(step.eval)));
     } else if (step.log != null) {

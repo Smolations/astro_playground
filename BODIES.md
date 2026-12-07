@@ -89,9 +89,15 @@ The only body where we have better data than we can use.
 - **Normal source:** SRTM (~30–90 m) and GTOPO30 (~1 km global) ✅
 - **Caveat:** SRTM covers only 60°N–56°S, land only, no bathymetry.
 
-Solar System Scope also publishes night-lights, cloud, specular and normal maps
-for Earth — the richest multi-map set available for any body, and the obvious
-place to first exercise the unused `normal` / `emissive` / `specular` columns.
+- **Night lights (emissive):** Solar System Scope 8K night map (city lights),
+  downsampled to 2K — `real`, CC BY 4.0. In the
+  system view it is shown only on the hemisphere facing away from the Sun, fading
+  in across the terminator, so the day map and city lights trade places as Earth
+  turns.
+
+Solar System Scope also publishes cloud and specular maps for Earth — the
+richest multi-map set available for any body. Normal and emissive are now
+seeded; `specular` and clouds remain unused.
 
 ---
 

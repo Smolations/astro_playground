@@ -79,6 +79,61 @@ const AMBIENT_INTENSITY = 0.2;
 // Distance to park the directional Sun light — only its direction matters.
 const SUN_LIGHT_DIST = 50;
 
+// Day/night blend for a body with a night-lights (emissive) map — Earth. Gated
+// on the sine of the Sun's elevation at each surface point (dot of the surface
+// normal with the direction to the Sun): lights are fully off just past the
+// terminator (NIGHT_LIGHTS_OFF) and fade to full by NIGHT_LIGHTS_ON (~9° below
+// the horizon, roughly nautical twilight), so they never show in daylight and
+// don't switch on as a hard line.
+const NIGHT_LIGHTS_OFF = 0.02;
+const NIGHT_LIGHTS_ON = -0.15;
+const NIGHT_LIGHTS_INTENSITY = 1.4;
+// Fraction of the scene ambient kept on a night-lit body's dark side. Ambient
+// exists so dark hemispheres still read; on Earth the city lights do that job,
+// and leaving full ambient on the day map makes night look like dusk.
+const NIGHT_AMBIENT_SCALE = 0.25;
+
+// Scratch vector for the per-frame view-space Sun direction.
+const _sunView = new THREE.Vector3();
+
+// Show a material's emissive (night-lights) map only on the side facing away
+// from the Sun. Patches just MeshStandardMaterial's emissive chunk, so the rest
+// of its lighting is untouched. Returns the `uSunDirView` uniform — the unit
+// direction to the Sun in VIEW space (matching vNormal) — for the render loop
+// to update each frame. It must track the same direction as the Sun light so
+// the city-light terminator lines up with the shaded terminator.
+function applyDayNight(material, emissiveMap) {
+  // The night map is sRGB-encoded. Left untagged (three's default), its near-
+  // black pixels would be read as brighter linear values and, being additive,
+  // haze the whole night side grey instead of leaving dark ground between lights.
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  material.emissiveMap = emissiveMap;
+  material.emissive = new THREE.Color(0xffffff);
+  material.emissiveIntensity = NIGHT_LIGHTS_INTENSITY;
+
+  const sunDirView = { value: new THREE.Vector3(0, 0, 1) };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uSunDirView = sunDirView;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float sunElevation = dot( normalize( vNormal ), uSunDirView );
+        float nightFactor = 1.0 - smoothstep( ${NIGHT_LIGHTS_ON.toFixed(3)}, ${NIGHT_LIGHTS_OFF.toFixed(3)}, sunElevation );
+        totalEmissiveRadiance *= nightFactor;`
+      )
+      // Dim the ambient on the night side by the same factor, so the lights
+      // read against dark ground (one shared twilight band for both).
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= mix( 1.0, ${NIGHT_AMBIENT_SCALE.toFixed(3)}, nightFactor );`
+      );
+  };
+  return sunDirView;
+}
+
 const smoothstep = (t) => t * t * (3 - 2 * t);
 
 // Treat a non-2xx response (e.g. a 500 HTML error page) as a failure rather
@@ -106,6 +161,8 @@ export default class BarycenterModel extends React.Component {
 
     this.startUtc = DEFAULT_START_UTC;
     this.sunOrbit = null;        // interpolated Sun path driving the key light
+    this.sunDirWorld = new THREE.Vector3(0, 0, 1); // unit direction to the Sun (world)
+    this.dayNight = [];          // uSunDirView uniforms of day/night-blended bodies
     this._focus = null;          // active dolly transition, or null
     this._focusRequested = false;
   }
@@ -137,6 +194,11 @@ export default class BarycenterModel extends React.Component {
               body.texture && body.texture.map
                 ? await util.loadTexture(`/images/${body.texture.map}`).catch(() => null)
                 : null;
+            // Night-lights map (Earth), shown only on the dark side.
+            const emissiveMap =
+              body.texture && body.texture.emissive
+                ? await util.loadTexture(`/images/${body.texture.emissive}`).catch(() => null)
+                : null;
 
             // Real axial tilt + rotation sense/rate from SPICE (in ECLIPJ2000,
             // the scene frame). Best-effort: a body without orientation falls
@@ -145,7 +207,7 @@ export default class BarycenterModel extends React.Component {
               .then(okJson)
               .catch(() => null);
 
-            return { body, traj, specs, map, orientation };
+            return { body, traj, specs, map, emissiveMap, orientation };
           } catch (e) {
             console.warn(`Skipping ${body.name} in system view:`, String(e));
             return null;
@@ -313,6 +375,7 @@ export default class BarycenterModel extends React.Component {
       const key = new THREE.DirectionalLight(0xffffff, 1.2);
       key.position.set(-10, -6, 4);
       scene.add(key);
+      this.sunDirWorld.copy(key.position).normalize();
     }
 
     // Barycenter locator: a constant-size gold dot. No physical size, so it
@@ -323,7 +386,7 @@ export default class BarycenterModel extends React.Component {
     scene.add(this.baryLocator.object3d);
     scene.add(new THREE.AxesHelper(TARGET_SCENE_RADIUS * 0.5));
 
-    this.orbits = this.data.map(({ body, specs, map, traj, orientation }) => {
+    this.orbits = this.data.map(({ body, specs, map, emissiveMap, traj, orientation }) => {
       const orbit = new Orbit({ scale: this.scale });
       orbit.setBuffer(traj.samples);
       orbit.object3ds.forEach((o) => scene.add(o));
@@ -337,6 +400,7 @@ export default class BarycenterModel extends React.Component {
         metalness: 0.05,
       });
       if (map) material.map = map;
+      if (emissiveMap) this.dayNight.push(applyDayNight(material, emissiveMap));
 
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(worldRadius, 48, 48), material);
 
@@ -543,7 +607,10 @@ export default class BarycenterModel extends React.Component {
       // Aim the real Sun light from the Sun's current direction.
       if (this.sunOrbit && this.sunLight) {
         const s = this.sunOrbit.positionAtEt(this.et);
-        if (s.lengthSq() > 1e-9) this.sunLight.position.copy(s.normalize()).multiplyScalar(SUN_LIGHT_DIST);
+        if (s.lengthSq() > 1e-9) {
+          this.sunDirWorld.copy(s).normalize();
+          this.sunLight.position.copy(this.sunDirWorld).multiplyScalar(SUN_LIGHT_DIST);
+        }
       }
 
       if (this._focusRequested) {
@@ -553,6 +620,14 @@ export default class BarycenterModel extends React.Component {
       if (this._focus) this.stepFocus(camera, controls, delta);
       else this.applyFollow(camera, controls);
       controls.update();
+
+      // Day/night blend: hand each night-lit body the Sun direction in view
+      // space (the frame its shader's vNormal lives in), from the final camera.
+      if (this.dayNight.length) {
+        camera.updateMatrixWorld();
+        _sunView.copy(this.sunDirWorld).transformDirection(camera.matrixWorldInverse);
+        this.dayNight.forEach((u) => u.value.copy(_sunView));
+      }
 
       renderer.render(scene, camera);
       requestAnimationFrame(render);

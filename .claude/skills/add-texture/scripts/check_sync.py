@@ -35,7 +35,7 @@ HELPER_SOURCE = {
     "schenk": "Cassini",  # the Schenk/Commons source string names Cassini ISS
 }
 
-TEX_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk)\((\w+)\s*,(.*)\)")
+CALL_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk)\(")
 FILE_RE = re.compile(r"(\w+):\s*\"([^\"]+\.(?:jpe?g|png|tif))\"")
 FID_RE = re.compile(r"fidelity:\s*:(\w+)")
 
@@ -51,18 +51,34 @@ def load_manifest():
     return by_file, set(getattr(manifest, "UNOBTAINABLE", []))
 
 
+def _call_args(text, start):
+    """Return the argument text of a call whose '(' ends at `start`, scanning to
+    the matching ')' so calls may span lines. Parens inside strings are ignored."""
+    depth, i, in_str = 1, start, False
+    while i < len(text) and depth:
+        c = text[i]
+        if c == '"' and text[i - 1] != "\\":
+            in_str = not in_str
+        elif not in_str:
+            depth += {"(": 1, ")": -1}.get(c, 0)
+        i += 1
+    return text[start:i - 1]
+
+
 def load_seeds():
+    text = SEEDS.read_text()
     rows = []
-    for i, line in enumerate(SEEDS.read_text().splitlines(), 1):
-        m = TEX_RE.search(line)
-        if not m:
-            continue
-        helper, _var, rest = m.group(1), m.group(2), m.group(3)
-        fid = FID_RE.search(rest)
-        for field, fname in FILE_RE.findall(rest):
+    for m in CALL_RE.finditer(text):
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        if text[line_start:m.start()].lstrip().startswith("#"):
+            continue  # commented-out call
+        args = _call_args(text, m.end())
+        line = text.count("\n", 0, m.start()) + 1
+        fid = FID_RE.search(args)
+        for field, fname in FILE_RE.findall(args):
             rows.append({
-                "helper": helper, "field": field, "file": fname,
-                "fidelity": fid.group(1) if fid else None, "line": i,
+                "helper": m.group(1), "field": field, "file": fname,
+                "fidelity": fid.group(1) if fid else None, "line": line,
             })
     return rows
 

@@ -58,6 +58,7 @@ One key per step, executed in order:
 | `{"follow":"Luna"}` | set a `<select>` whose options include this value (the Follow dropdown) |
 | `{"toggle":"Show markers"}` | toggle a lil-gui **checkbox** by label |
 | `{"slider":["#time_scale_range",5]}` | set a range/number input (React-safe) |
+| `{"drag":[500,400,800,400]}` | real mouse drag `[x1,y1,x2,y2,steps?]` — orbits the camera (e.g. swing round to a body's night side) |
 | `{"eval":"document.title"}` | evaluate an expression and log its value (great for asserting state) |
 | `{"log":"msg"}` | echo a marker into the run log |
 
