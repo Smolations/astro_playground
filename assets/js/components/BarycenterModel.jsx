@@ -90,6 +90,25 @@ const FOCUS_SECONDS = 0.8;
 // Ambient fill in the system view. Low, so the real directional Sun leaves a
 // visible terminator/phase instead of washing the dark side flat.
 const AMBIENT_INTENSITY = 0.2;
+
+// Sunlight intensity at 1 AU (Earth's distance); other systems scale from it.
+const SUN_INTENSITY = 1.3;
+const AU_KM = 149597870.7;
+// Received sunlight falls off as 1/r². Taken literally, the spread is
+// unviewable (Mercury about 6.6× Earth's, Neptune about 1/900, i.e. near-black),
+// so the default view raises it to this power: brightness = (1/r²)^k. With
+// k = 0.25, Jupiter is about 0.44×, Saturn 0.32×, Neptune 0.18× and Mercury
+// 1.6×. Outer systems read as dimmer but stay legible. The "True brightness"
+// toggle uses k = 1 (the literal falloff).
+const BRIGHTNESS_EXPONENT = 0.25;
+
+// "6.6× Earth" / "1/900 of Earth": a readout of the literal irradiance ratio.
+function formatIrradiance(e) {
+  if (e >= 0.5 && e < 2) return `${e.toFixed(2)}× Earth's`; // near 1 AU: show the seasonal swing
+  if (e >= 1) return `${e.toFixed(e >= 10 ? 0 : 1)}× Earth's`;
+  const inv = 1 / e;
+  return `1/${inv >= 10 ? Math.round(inv) : inv.toFixed(1)} of Earth's`;
+}
 // Distance to park the directional Sun light — only its direction matters.
 const SUN_LIGHT_DIST = 50;
 
@@ -167,7 +186,11 @@ export default class BarycenterModel extends React.Component {
     this.scale = 1;          // km -> scene units
     this.et = 0;             // continuous ephemeris clock
     // timeScale is global (top-center TimeScaleControl) — not a per-view knob.
-    this.guiSettings = { animate: true, follow: 'Barycenter', markers: false, guide: false };
+    this.guiSettings = {
+      animate: true, follow: 'Barycenter', markers: false, guide: false, trueBrightness: false,
+    };
+    this.sunReadout = { text: '' }; // GUI readout of the real irradiance ratio
+    this._readoutKey = '';
     this._lastGuide = false;
     this._lastMarkers = false;
     this._followName = 'Barycenter';
@@ -257,10 +280,9 @@ export default class BarycenterModel extends React.Component {
       this.scale = TARGET_SCENE_RADIUS / extentKm;
 
       this.et = this.data[0].traj.samples[0].et;
-      // Phase reference for spin: spin angle is measured from the window start
-      // (reset on a "Now" jump). Driving spin off this shared clock at the real
-      // rate is what makes tidal locking fall out for free (the Moon's 13.18
-      // deg/day == its orbital rate), regardless of the absolute epoch.
+      // Window start (reset on a "Now" jump). Spin is phased off each body's
+      // absolute orientation epoch instead; this is only the fallback reference
+      // for a body whose orientation lacks a prime meridian.
       this.et0 = this.et;
 
       // Sun as an extra interpolated trajectory to drive real lighting. Skip
@@ -360,6 +382,12 @@ export default class BarycenterModel extends React.Component {
     gui.add({ now: () => this.jumpTo(this.nowUtc()) }, 'now').name('Now');
     gui.add(this.guiSettings, 'markers').name('Show markers');
     gui.add(this.guiSettings, 'guide').name('Show ellipse guide');
+    if (this.sunSamples) {
+      // Literal 1/r² sunlight instead of the compressed default. The readout
+      // states the real irradiance either way.
+      gui.add(this.guiSettings, 'trueBrightness').name('True brightness');
+      gui.add(this.sunReadout, 'text').name('Sunlight').listen().disable();
+    }
     gui.open();
     return gui;
   };
@@ -382,14 +410,15 @@ export default class BarycenterModel extends React.Component {
   };
 
   preRender = ({ scene }) => {
-    scene.add(new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY));
+    this.ambientLight = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
+    scene.add(this.ambientLight);
 
     if (this.sunSamples) {
       // Real Sun: a directional light aimed from the Sun's true position (updated
       // each frame from an interpolated Sun path), so bodies show real phases.
       this.sunOrbit = new Orbit({ scale: this.scale });
       this.sunOrbit.setBuffer(this.sunSamples);
-      this.sunLight = new THREE.DirectionalLight(0xffffff, 1.3);
+      this.sunLight = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
       scene.add(this.sunLight);
     } else {
       // Fallback (Solar-System barycenter): the old fixed key light.
@@ -537,6 +566,24 @@ export default class BarycenterModel extends React.Component {
     this._prevFollowPos.copy(followPos);
   }
 
+  // Scale the Sun and ambient light for the system's distance from the Sun.
+  // Ambient scales too, so the lit:dark contrast stays the same as at Earth
+  // rather than flattening as the Sun light dims.
+  applySunFalloff(au) {
+    const irradiance = 1 / (au * au); // relative to Earth (1 AU)
+    const k = this.guiSettings.trueBrightness ? 1 : BRIGHTNESS_EXPONENT;
+    const f = Math.pow(irradiance, k);
+    this.sunLight.intensity = SUN_INTENSITY * f;
+    this.ambientLight.intensity = AMBIENT_INTENSITY * f;
+
+    // Readout: refresh only when the displayed text would change.
+    const text = `${formatIrradiance(irradiance)} (${au.toFixed(au < 10 ? 2 : 1)} AU)`;
+    if (text !== this._readoutKey) {
+      this._readoutKey = text;
+      this.sunReadout.text = text;
+    }
+  }
+
   // Begin a dolly that frames the followed body. No-op when following the
   // barycenter (nothing specific to frame).
   beginFocus(camera, controls) {
@@ -640,8 +687,12 @@ export default class BarycenterModel extends React.Component {
       if (this.sunOrbit && this.sunLight) {
         const s = this.sunOrbit.positionAtEt(this.et);
         if (s.lengthSq() > 1e-9) {
+          // Heliocentric distance of the system (barycenter→Sun). Moons sit
+          // within ~0.01 AU of it, so one value serves the whole view.
+          const au = s.length() / this.scale / AU_KM;
           this.sunDirWorld.copy(s).normalize();
           this.sunLight.position.copy(this.sunDirWorld).multiplyScalar(SUN_LIGHT_DIST);
+          this.applySunFalloff(au);
         }
       }
 
