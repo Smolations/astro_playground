@@ -352,11 +352,15 @@ The most visually spectacular of the group — giant fault scarps and coronae.
 A captured Kuiper Belt object and one of the few geologically active worlds in
 the outer system — a high-value body despite the data being 1989-vintage.
 
-- **Texture:** USGS Voyager 2 global colour mosaic, 600 m/px — `partial`
+- **Texture:** P. Schenk's Voyager 2 global colour map, PIA18668 (600 m/px,
+  NASA Photojournal), at 2K — `partial`. The same map as the USGS 1K mosaic
+  used before (r = 0.998), at twice the resolution. The colours are "enhanced
+  to bring out contrast but a close approximation to Triton's natural colors"
+  (the caption).
 - **Normal source:** ❌ none — a single flyby gave no stereo coverage.
-- **Caveat:** the USGS file is literally named **`GlobalFill`** — gaps are
-  interpolated from neighbouring terrain. Only the sunlit south polar region was
-  genuinely imaged. This is exactly the case the `partial` label exists for.
+- **Caveat:** the north was in darkness at the 1989 flyby, so the map is black
+  above about 20°N (61% of it has data). Only the sunlit south was imaged.
+  This is exactly the case the `partial` label exists for.
 
 ### Nereid — SPICE `802` — satellite
 - **Texture:** ❌ none. Best Voyager 2 imagery is **43 km/px** — enough to
@@ -370,7 +374,12 @@ the outer system — a high-value body despite the data being 1989-vintage.
 ## The Pluto system
 
 ### Pluto — SPICE `999` — dwarf planet
-- **Texture:** USGS New Horizons LORRI/MVIC global mosaic, 300 m/px — `partial`
+- **Texture:** New Horizons MVIC global colour mosaic, PIA11707 (NASA
+  Photojournal), at 2K — `partial`. It replaced the USGS 1K grayscale LORRI
+  mosaic. It's centred on Sputnik Planitia (180°), so it's rolled half a turn
+  on fetch; it matches the USGS mosaic best there (r = 0.955), and the heart
+  lands at 175°E (`test_landmarks.py`). Black south of about 30°S, never seen
+  in daylight.
 - **Normal source:** matching USGS global DEM, 300 m/px ✅ **shipped**
   (`pluto_1k_normal.png`)
 - **Caveat:** the DEM explicitly covers only the hemisphere visible at closest
@@ -417,7 +426,7 @@ open items from the original project README.
 The processed images (`assets/static/images`, with their level-of-detail
 variants) **are committed** (#30), so a fresh clone renders without reaching a
 dozen external sources, some of which rename or move files. Unlike SPICE
-kernels they're small (about 13 MB). `SHA256SUMS` beside them records the
+kernels they're small (about 38 MB). `SHA256SUMS` beside them records the
 committed bytes (`cd assets/static/images && sha256sum -c SHA256SUMS`), and
 the texture tool (`tools/textures/fetch.py`) is the rebuild path: it rewrites
 the list on every run, `--verify` checks the images against it, and
@@ -430,6 +439,12 @@ table (`source`, `source_url`, `license`, `attribution`, `resolution`,
 The authoritative source going forward. Mission-derived, public domain, stable,
 citable. Products are GeoTIFF and often very large (Pluto's DEM is ~591 MB), so
 they require conversion and downscaling before a browser can use them.
+Io, Europa, Ganymede, Callisto, Titan, Charon and Phobos are fetched from the full
+GeoTIFFs and area-averaged to 2K; they used to come from USGS's 1K JPEG
+previews of the same products (each new map matches its predecessor best at
+0° shift, r ≥ 0.986; Io 0.857, whose colour merge also folds in Voyager
+data). Europa, Callisto, Charon and Phobos are grayscale, and their files
+are now named so (`*_2k_gray.jpg`).
 
 > Note: `astrogeology.usgs.gov` rejects unrecognised user agents with HTTP 403.
 > The fetch script sends a browser user-agent.
@@ -454,11 +469,8 @@ returns and its maps prove better than the USGS equivalents.
 1. **The rings' shadow on Saturn**: the rings are drawn and shadowed by the
    planet, but don't yet shadow it. Uranus' and Neptune's faint rings aren't
    drawn.
-2. **Colour for Pluto and Triton** — NASA PD global colour maps exist (PIA11707
-   Pluto MVIC, PIA18668 Triton by Schenk); their projections and how
-   "enhanced" they are need checking before they replace the current maps.
-3. **Titan** — no public-domain colour surface map; RADAR topography is a 269 MB
+2. **Titan** — no public-domain colour surface map; RADAR topography is a 269 MB
    archive, mostly interpolated.
-4. **Uranian relief** — Schenk's stereo DEMs aren't released.
-5. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx, Nereid and the
+3. **Uranian relief** — Schenk's stereo DEMs aren't released.
+4. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx, Nereid and the
    co-orbitals** — no real imagery exists; they stay plain spheres.

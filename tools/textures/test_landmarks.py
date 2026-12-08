@@ -34,25 +34,31 @@ def box(a, lon0, lon1, lat0, lat1):
 class ColourMaps(unittest.TestCase):
     def test_pluto_heart_is_at_175e(self):
         # Sputnik Planitia (bright nitrogen ice) vs Cthulhu Macula (dark).
-        a = load("pluto_1k_grayscale.jpg")
+        a = load("pluto_2k_color.jpg")
         self.assertGreater(box(a, 165, 190, 5, 35), box(a, 100, 150, -15, 5) + 100)
 
     def test_callisto_valhalla_is_at_56w(self):
-        a = load("callisto_1800x900_color.jpg")
+        a = load("callisto_2k_gray.jpg")
         self.assertGreater(box(a, -61, -51, 10, 20), box(a, -180, 180, -60, 60) + 10)
 
     def test_titan_xanadu_is_at_100w(self):
         # Xanadu (bright) vs the Belet dune sea (dark), ~105E.
-        a = load("titan_1k_grayscale.jpg")
+        a = load("titan_2k_gray.jpg")
         self.assertGreater(box(a, -120, -80, -20, 0), box(a, 90, 120, -15, 0) + 60)
 
     def test_europa_trailing_hemisphere_is_darker(self):
         # Sulfur from Io darkens the trailing side, centred on 90E (270W).
-        a = load("europa_2k_color.jpg")
+        a = load("europa_2k_gray.jpg")
         self.assertLess(box(a, 45, 135, -40, 40), box(a, -135, -45, -40, 40) - 20)
 
+    def test_io_pele_red_ring_is_at_105e(self):
+        # Pele's plume deposits: a red ring (R well above G) round 19S 255W.
+        a = load("io_2k_color.jpg", "RGB")
+        red = a[..., 0] - a[..., 1]
+        self.assertGreater(box(red, 100, 112, -33, -27), box(red, -180, 180, -60, 60) + 35)
+
     def test_ganymede_galileo_regio_is_at_145w(self):
-        a = load("ganymede_1024x512_color.jpg")
+        a = load("ganymede_2k_color.jpg")
         self.assertLess(box(a, -165, -125, 20, 50), box(a, -180, 180, -60, 60) - 15)
 
 

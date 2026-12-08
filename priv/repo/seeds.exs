@@ -414,20 +414,25 @@ Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg", normal: "mars_2k_normal.png",
   relief: "NASA / GSFC (MGS MOLA)", fidelity: :real)
 
 # Phobos + Jovian moons (USGS mission mosaics).
-Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_1440x720_gray.jpg",
+Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_2k_gray.jpg", resolution: "2048x1024",
   normal: "phobos_normal.png", relief: "NASA / USGS (Mars Express HRSC)", fidelity: :real)
-Seeds.Tex.usgs(io,       "Galileo SSI",           map: "io_2k_color.jpg",           fidelity: :real)
-Seeds.Tex.usgs(europa,   "Voyager / Galileo SSI", map: "europa_2k_color.jpg",       fidelity: :real)
-Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_1024x512_color.jpg", fidelity: :real)
-Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_1800x900_color.jpg", fidelity: :real)
+Seeds.Tex.usgs(io,       "Galileo SSI",           map: "io_2k_color.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(europa,   "Voyager / Galileo SSI", map: "europa_2k_gray.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_2k_color.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_2k_gray.jpg", resolution: "2048x1024", fidelity: :real)
 
 # Pluto system (New Horizons, 2015 — encounter hemisphere only).
-Seeds.Tex.usgs(pluto,  "New Horizons LORRI/MVIC", map: "pluto_1k_grayscale.jpg",
-  normal: "pluto_1k_normal.png", fidelity: :partial)
-Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
+Seeds.Tex.pia(pluto, "NASA Photojournal — NASA/JHUAPL/SwRI (New Horizons MVIC, PIA11707)",
+  "https://photojournal.jpl.nasa.gov/catalog/PIA11707", "NASA / JHUAPL / SwRI (New Horizons)",
+  map: "pluto_2k_color.jpg", normal: "pluto_1k_normal.png", relief: "NASA / USGS (New Horizons DEM)",
+  resolution: "2048x1024", fidelity: :partial)
+Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_2k_gray.jpg", resolution: "2048x1024", normal: "charon_1k_normal.png", fidelity: :partial)
 
-# Triton (Voyager 2, 1989) — "GlobalFill": gaps interpolated from neighbours.
-Seeds.Tex.usgs(triton, "Voyager 2", map: "triton_1k_color.jpg", fidelity: :partial)
+# Triton (Voyager 2, 1989): Schenk's colour map; the north, dark at the
+# flyby, is black.
+Seeds.Tex.pia(triton, "NASA Photojournal — NASA/JPL/LPI (Voyager 2, PIA18668)",
+  "https://photojournal.jpl.nasa.gov/catalog/PIA18668", "NASA / JPL / LPI (P. Schenk, Voyager 2)",
+  map: "triton_2k_color.jpg", resolution: "2048x1024", fidelity: :partial)
 
 # Saturn's mid-size icy moons — NASA public-domain ENHANCED-colour global
 # mosaics (Schenk 2014; exaggerated IR-GRN-UV, not true colour — the moons are
@@ -447,7 +452,7 @@ Seeds.Tex.schenk(rhea, "PIA18438",      map: "rhea_2k_color.jpg", normal: "rhea_
 Seeds.Tex.schenk(iapetus, "PIA18436",   map: "iapetus_2k_color.jpg",   fidelity: :real)
 # Titan has no public-domain colour surface map — keep the grayscale 938 nm ISS
 # mosaic (coarse, haze-limited).
-Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_1k_grayscale.jpg", fidelity: :partial)
+Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_2k_gray.jpg", resolution: "2048x1024", fidelity: :partial)
 
 # Phoebe: the Cassini flyby map (black where unseen), with relief from its SPC
 # shape model; Phoebe is irregular, so the normals carry its shape.

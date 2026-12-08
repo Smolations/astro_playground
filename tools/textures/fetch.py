@@ -107,31 +107,35 @@ def is_geotiff(path):
 def to_jpeg(src, dest, max_width, recentre=False):
     """Transcode/downsample to JPEG. GDAL for GeoTIFF, Pillow otherwise.
     recentre: the source is centred on 180 degrees; roll it to centre on 0."""
-    if is_geotiff(src) and not recentre:
-        # gdal_translate handles tiled/16-bit/huge rasters that Pillow and
-        # ImageMagick choke on. -outsize keeps aspect via 0 for height.
-        cmd = [
-            "gdal_translate", "-of", "JPEG",
-            "-outsize", str(max_width), "0",
-            "-scale",           # stretch to 8-bit for 16-bit sources
-            "-co", "QUALITY=90",
-            src, dest,
-        ]
-        res = subprocess.run(cmd, capture_output=True, text=True)
+    if is_geotiff(src):
+        # GDAL reads tiled/16-bit/huge rasters that Pillow chokes on. It
+        # area-averages down to max_width (its default is nearest neighbour,
+        # which aliases), stretching to 8 bits only when the source isn't
+        # 8-bit already (a stretch would shift an 8-bit map's colours). Pillow
+        # then rolls and encodes the small result.
+        from osgeo import gdal
+        gdal.UseExceptions()
+        ds = gdal.Open(src)  # keep the dataset alive while reading its band
+        byte = ds.GetRasterBand(1).DataType == gdal.GDT_Byte
+        ds = None
+        small = dest + ".small.png"
+        cmd = ["gdal_translate", "-q", "-of", "PNG", "-outsize", str(max_width), "0", "-r", "average"]
+        cmd += [] if byte else ["-scale", "-ot", "Byte"]
+        res = subprocess.run(cmd + [src, small], capture_output=True, text=True)
         if res.returncode != 0:
             log(f"    ERROR gdal_translate: {res.stderr.strip()[:300]}")
             return False
-        # gdal writes a sidecar world file we don't need
-        for junk in (dest + ".aux.xml", dest + ".wld"):
-            if os.path.exists(junk):
-                os.remove(junk)
-        return True
+        try:
+            return to_jpeg(small, dest, max_width, recentre)
+        finally:
+            for junk in (small, small + ".aux.xml"):
+                if os.path.exists(junk):
+                    os.remove(junk)
 
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None  # these are legitimately enormous
     with Image.open(src) as im:
-        # Keep an alpha channel (a ring profile's transparency).
-        im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
+        im = im.convert("RGB")  # JPEG has no alpha
         if im.width > max_width:
             height = round(im.height * max_width / im.width)
             im = im.resize((max_width, height), Image.LANCZOS)

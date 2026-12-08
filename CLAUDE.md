@@ -339,7 +339,7 @@ closer system view. One metric: a body's on-screen radius in device pixels
   with `docker compose run --rm textures --variants`. A missing variant falls
   back to the full map.
 - **Images are committed (#30).** `assets/static/images` (maps and variants,
-  about 13 MB) is in git, so a fresh clone renders with no fetch. `SHA256SUMS`
+  about 38 MB) is in git, so a fresh clone renders with no fetch. `SHA256SUMS`
   there records the bytes (`sha256sum -c` works on the host); every fetch
   rewrites it, so `git diff` shows what a fetch changed. The fetch tool is the
   rebuild path: `--verify` checks the images against the list, and
