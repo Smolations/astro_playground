@@ -65,8 +65,22 @@ defmodule Seeds.Tex do
   def schenk(spice_object, fields),
     do: insert(spice_object, Map.merge(@schenk, Map.new(fields)))
 
-  defp insert(spice_object, attrs),
-    do: Repo.insert!(struct(Texture, Map.put(attrs, :spice_object, spice_object)))
+  # `relief:` credits a normal map that comes from a different source than the
+  # colour map (a public-domain elevation model; see TIER5 in manifest.py). It
+  # is folded into the row's attribution and license, which the info panel
+  # shows, so both sources are credited.
+  defp insert(spice_object, attrs) do
+    {relief, attrs} = Map.pop(attrs, :relief)
+
+    attrs =
+      if relief,
+        do: %{attrs |
+          attribution: "#{attrs.attribution}; relief: #{relief}",
+          license: "#{attrs.license}; relief: Public Domain"},
+        else: attrs
+
+    Repo.insert!(struct(Texture, Map.put(attrs, :spice_object, spice_object)))
+  end
 end
 
 
@@ -341,9 +355,13 @@ Seeds.Tex.sss(uranus,  map: "uranus_2k_color.jpg",  fidelity: :synthetic)
 Seeds.Tex.sss(neptune, map: "neptune_2k_color.jpg", fidelity: :synthetic)
 
 # Inner planets + Moon (Solar System Scope, NASA-derived).
-Seeds.Tex.sss(mercury, map: "mercury_2k_color.jpg", fidelity: :real)
+# Their normal maps are derived from public-domain elevation models (#40), so
+# `relief:` credits that source too.
+Seeds.Tex.sss(mercury, map: "mercury_2k_color.jpg", normal: "mercury_2k_normal.png",
+  relief: "NASA / USGS (MESSENGER)", fidelity: :real)
 # Venus is Magellan radar backscatter, not visible-light albedo (cloud-hidden).
-Seeds.Tex.sss(venus,   map: "venus_2k_color.jpg",   fidelity: :real)
+Seeds.Tex.sss(venus,   map: "venus_2k_color.jpg", normal: "venus_2k_normal.png",
+  relief: "NASA / USGS (Magellan altimetry)", fidelity: :real)
 # Earth's night-lights map is the emissive layer; the system view shows it only
 # on the side facing away from the Sun (see BarycenterModel day/night blend).
 # The specular map (ocean mask) drives the sun glint, and the cloud map is drawn
@@ -351,19 +369,22 @@ Seeds.Tex.sss(venus,   map: "venus_2k_color.jpg",   fidelity: :real)
 Seeds.Tex.sss(earth,   map: "earth_daymap_2k_color.jpg", normal: "earth_2k_normal.png",
   emissive: "earth_nightmap_2k.jpg", specular: "earth_specular_2k.png",
   clouds: "earth_clouds_2k.jpg", fidelity: :real)
-Seeds.Tex.sss(luna,    map: "moon_2k_color.jpg",    fidelity: :real)
-Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg",    fidelity: :real)
+Seeds.Tex.sss(luna,    map: "moon_2k_color.jpg", normal: "moon_2k_normal.png",
+  relief: "NASA's Scientific Visualization Studio (LRO LOLA)", fidelity: :real)
+Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg", normal: "mars_2k_normal.png",
+  relief: "NASA / GSFC (MGS MOLA)", fidelity: :real)
 
 # Phobos + Jovian moons (USGS mission mosaics).
-Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_1440x720_gray.jpg", fidelity: :real)
+Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_1440x720_gray.jpg",
+  normal: "phobos_normal.png", relief: "NASA / USGS (Mars Express HRSC)", fidelity: :real)
 Seeds.Tex.usgs(io,       "Galileo SSI",           map: "io_2k_color.jpg",           fidelity: :real)
 Seeds.Tex.usgs(europa,   "Voyager / Galileo SSI", map: "europa_2k_color.jpg",       fidelity: :real)
 Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_1024x512_color.jpg", fidelity: :real)
 Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_1800x900_color.jpg", fidelity: :real)
 
 # Pluto system (New Horizons, 2015 — encounter hemisphere only).
-Seeds.Tex.usgs(pluto,  "New Horizons LORRI/MVIC", map: "pluto_1k_grayscale.jpg", fidelity: :partial)
-# Charon is the one added body with a real derived normal map (from its DEM).
+Seeds.Tex.usgs(pluto,  "New Horizons LORRI/MVIC", map: "pluto_1k_grayscale.jpg",
+  normal: "pluto_1k_normal.png", fidelity: :partial)
 Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
 
 # Triton (Voyager 2, 1989) — "GlobalFill": gaps interpolated from neighbours.

@@ -25,6 +25,7 @@ A review never fails the test run. The verdict is a judgement.
 |---|---|
 | `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. Then moonlight and earthshine at full, quarter and new moons, plus the crescent Moon's ashen glow, and terrain relief at 3x over the Himalayas at sunrise. |
 | `system.json` | Earth, Jupiter (with ellipse guides), Saturn and Pluto overviews, pinned 20 days into the window so the trails show, plus a Moon Focus close-up. |
+| `maps.json` | Surface maps (#40): landmarks at local noon at the disc centre (Pluto's heart, Callisto's Valhalla, Europa's trailing hemisphere, Titan's Xanadu), and relief at the terminator on the Moon, Mars (Tharsis at morning), Mercury and Charon. |
 | `body.json` | The single-body showcase for Earth, the Moon, Jupiter, Saturn, the Sun and Pluto, with the spin pinned at 0. Then Earth swept east–west and toward a pole. |
 
 ## Walking a review
@@ -77,6 +78,6 @@ A feature that's only partly checkable automatically says so here.
 | Now | `controls`: clock at real time, lighting, trail continuity | none |
 | Orbits, trails, guides, markers | `controls`: the trail follows the orbit across a jump; `smoke`: finite positions | **Partly:** `system`, smooth arcs, coplanarity, framing, marker legibility |
 | Single-body showcase view | `smoke`; `lighting` (Showcase = 1 AU, True = 1/r²) | **Mostly eyes:** `body`, consistent framing and tilt, seams, provenance badges |
-| Textures and provenance badges | none | **Eyes only:** `body` |
-| Terrain relief (normal maps) | `lod`: the setting reaches both views and changes the picture (pixels) | **Partly:** `daynight` earth-relief-himalaya, that it reads as terrain, with no artifacts |
+| Textures and provenance badges | `textures`: landmarks sit at their real longitudes in the image files | **Partly:** `body`; `maps`, the landmarks on the rendered body |
+| Terrain relief (normal maps) | `lod`: the setting reaches both views and changes the picture (pixels); `relief`: each derived map loads and shades the right way (Olympus Mons) | **Partly:** `daynight` earth-relief-himalaya, `maps` relief shots, that it reads as terrain, with no artifacts |
 | API contract | backend suite (#33) | none |

@@ -11,6 +11,7 @@
 # Suites:
 #   backend  mix test: unit tests and request specs           seconds
 #   spice    mix test --only spice: SPICE truth tests         seconds, needs kernels
+#   textures texture tool maths + landmark checks on the maps  seconds
 #   e2e      Tier 1 headless assertions (e2e/*.json)          ~10 s per scene
 #   review   Tier 2 review shots + checklists (review/*.json) minutes, plus judgement
 #
@@ -18,7 +19,7 @@
 # uncommitted, or untracked) through scripts/test-map.txt.
 #
 # Options: --base REF (compare against REF instead of main), --dry-run, -h.
-# Exit: non-zero if backend, spice or e2e fails. review never fails the run;
+# Exit: non-zero if backend, spice, textures or e2e fails. review never fails the run;
 # it prints the contact sheet to walk.
 # Needs the stack up (docker compose up -d).
 set -uo pipefail
@@ -39,7 +40,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-ORDER=(backend spice e2e review)
+ORDER=(backend spice textures e2e review)
 declare -A WANT=()    # suite -> 1
 declare -A ONLY=()    # suite -> comma list of threads/sets ("" = all of them)
 declare -A WHY=()     # suite -> newline list of reasons
@@ -61,8 +62,8 @@ if [ ${#ARGS[@]} -gt 0 ]; then
   for a in "${ARGS[@]}"; do
     case "${a%%:*}" in
       all) for s in "${ORDER[@]}"; do add "$s" "requested (all)"; done ;;
-      backend|spice|e2e|review) add "$a" "requested" ;;
-      *) echo "unknown suite: $a (backend, spice, e2e[:thread], review[:set], all)" >&2; exit 2 ;;
+      backend|spice|textures|e2e|review) add "$a" "requested" ;;
+      *) echo "unknown suite: $a (backend, spice, textures, e2e[:thread], review[:set], all)" >&2; exit 2 ;;
     esac
   done
 else
@@ -147,6 +148,9 @@ for s in "${SELECTED[@]}"; do
       RESULT[$s]=$? ;;
     spice)
       docker compose exec -T -e MIX_ENV=test app mix test --only spice
+      RESULT[$s]=$? ;;
+    textures)
+      docker compose run --rm -T --entrypoint python3 textures -m unittest discover -s tools/textures -p 'test_*.py'
       RESULT[$s]=$? ;;
     e2e)
       out="tmp/e2e/$STAMP"

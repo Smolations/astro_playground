@@ -420,6 +420,37 @@
       return camera.position.distanceTo(c) / e.worldRadius;
     },
 
+    // Mean brightness (r+g+b) of a snapshot over the square of half-width
+    // `half` px around where the surface point lat/lon (deg, east positive)
+    // of `body` lands on screen, or null if it's off screen or on the far side.
+    surfaceBrightness: (px, body, lat, lon, half = 4) => {
+      const { model: m, camera, renderer, THREE } = h();
+      const e = entry(body);
+      const r = Math.PI / 180;
+      const dir = new THREE.Vector3(
+        Math.cos(lat * r) * Math.cos(lon * r),
+        Math.sin(lat * r),
+        -Math.cos(lat * r) * Math.sin(lon * r)
+      ).applyQuaternion(e.mesh.quaternion);
+      const c = e.orbit.positionAtEt(m.et);
+      if (dir.dot(camera.position.clone().sub(c)) <= 0) return null;
+      const s = c.clone().addScaledVector(dir, e.worldRadius).project(camera);
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const cx = Math.round(((s.x + 1) / 2) * w);
+      const cy = Math.round(((s.y + 1) / 2) * ht);
+      if (cx - half < 0 || cy - half < 0 || cx + half >= w || cy + half >= ht) return null;
+      let sum = 0;
+      for (let y = cy - half; y <= cy + half; y++) {
+        for (let x = cx - half; x <= cx + half; x++) {
+          const k = (y * w + x) * 4;
+          sum += px[k] + px[k + 1] + px[k + 2];
+        }
+      }
+      return sum / (2 * half + 1) ** 2;
+    },
+
     // Render the view now and return its pixels (RGBA, bottom row first).
     // Keep it in a window variable; don't return it from an eval step.
     snapshot: () => {
