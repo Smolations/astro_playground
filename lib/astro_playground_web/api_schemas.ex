@@ -418,7 +418,7 @@ defmodule AstroPlaygroundWeb.Schemas do
 
     OpenApiSpex.schema(%{
       title: "Preferences",
-      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type, default, min/max/step, label, group, help) from priv/preferences.defaults.json.",
+      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type: number, boolean or choice; default; min/max/step for numbers; options for choices; label, group, help) from priv/preferences.defaults.json.",
       type: :object,
       required: [:values, :saved, :schema],
       properties: %{
@@ -430,8 +430,9 @@ defmodule AstroPlaygroundWeb.Schemas do
             type: :object,
             required: [:type, :default, :label],
             properties: %{
-              type: %Schema{type: :string, enum: ["number", "boolean"]},
-              default: %Schema{oneOf: [%Schema{type: :number}, %Schema{type: :boolean}]},
+              type: %Schema{type: :string, enum: ["number", "boolean", "choice"]},
+              default: %Schema{oneOf: [%Schema{type: :number}, %Schema{type: :boolean}, %Schema{type: :string}]},
+              options: %Schema{type: :array, items: %Schema{type: :string}, description: "The allowed values of a choice setting."},
               min: %Schema{type: :number},
               max: %Schema{type: :number},
               step: %Schema{type: :number},

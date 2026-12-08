@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { projectedRadiusPx } from './lod';
+
 // A soft round dot texture, shared across all locators.
 let _dotTexture = null;
 function dotTexture() {
@@ -53,9 +55,7 @@ export default class Locator {
     this.points.position.copy(position);
 
     if (this.worldRadius > 0 && camera && viewportHeight) {
-      const dist = camera.position.distanceTo(position);
-      const fovRad = (camera.fov * Math.PI) / 180;
-      const px = (this.worldRadius / dist) * (viewportHeight / (2 * Math.tan(fovRad / 2)));
+      const px = projectedRadiusPx(this.worldRadius, position, camera, viewportHeight);
       const LOW = 3;
       const HIGH = 16;
       this.material.opacity = Math.max(0, Math.min(1, (HIGH - px) / (HIGH - LOW)));

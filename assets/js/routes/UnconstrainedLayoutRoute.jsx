@@ -4,6 +4,7 @@ import { Container } from 'semantic-ui-react';
 
 import TimeScaleControl from '../components/TimeScaleControl';
 import SettingsDialog from '../components/SettingsDialog';
+import LodOverlay from '../components/LodOverlay';
 
 // react-router v6 layout route: renders the matched child via <Outlet />. The
 // global time-scale control lives here so it's shown on every animated view
@@ -14,6 +15,7 @@ export default function UnconstrainedLayout() {
     <Container fluid>
       <TimeScaleControl />
       <SettingsDialog />
+      <LodOverlay />
       <Outlet />
     </Container>
   );

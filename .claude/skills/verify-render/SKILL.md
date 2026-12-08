@@ -64,7 +64,7 @@ of `shot.js`.
 |---|---|
 | `{"goto":"/barycenters/4"}` or `{"goto":"@Luna"}` | navigate. `@Name` resolves a home-page link by body or system name. |
 | `{"waitFor":"probe.ready('system')","timeout":60000}` | poll until truthy. **Prefer this over a fixed `wait`.** |
-| `{"wait":1500}` | sleep ms (e.g. for a Focus dolly to finish) |
+| `{"wait":1500}` | sleep ms. **Avoid in committed specs**: after a camera move use `{"eval":"probe.settle()"}` (Focus dolly done, camera still, level of detail settled); every `shot` settles by itself. |
 | `{"shot":"name","clip":[x,y,w,h],"check":[...]}` | screenshot to `<out>/name.png`. `check` makes it a review shot (contact sheet + report). |
 | `{"gui":"Focus body"}` | click a lil-gui **button** by its exact label |
 | `{"select":["Follow","Luna"]}` | pick a lil-gui **dropdown** option (Follow, Brightness) |

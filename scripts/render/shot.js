@@ -23,8 +23,9 @@
 //                                              poll until truthy; on timeout, FAIL
 //                                              and skip the rest of this sequence
 //   { "shot":  "name", "clip":[x,y,w,h], "check":[...], "tags":[...] }
-//                                              screenshot -> <out>/name.png; `check`
-//                                              is the review checklist for the shot
+//                                              screenshot -> <out>/name.png, after
+//                                              probe.settle(); `check` is the review
+//                                              checklist for the shot
 //   { "gui":   "Focus body" }                  click a lil-gui button by label
 //   { "select":["Brightness","True"] }         pick a lil-gui dropdown option by label
 //   { "set":   ["Compression k", 0.5] }        type into a lil-gui number/text field
@@ -50,7 +51,9 @@
 //
 // Output: <out>/*.png, plus index.html (contact sheet) and report.md when any
 // shot has a `check` list.
-// Env: BASE_URL (default http://assets:5173), VIEWPORT (default "1000x800").
+// Env: BASE_URL (default http://assets:5173), VIEWPORT (default "1000x800"),
+// CPU_THROTTLE (e.g. 4: run the page that many times slower, to shake out
+// timing-dependent specs; also passed through by run.sh and test.sh).
 // Exit code: 0 = clean, 1 = failed assertion(s) or page error(s), 2 = driver crash.
 
 const fs = require('fs');
@@ -234,6 +237,11 @@ async function runSteps(page, spec, steps, ctx) {
         throw new Abort();
       }
     } else if (step.shot != null) {
+      // Never shoot mid-motion or before level of detail catches up.
+      const unsettled = await page
+        .evaluate(() => (window.__astro && window.probe ? window.probe.settle().then(() => null) : null))
+        .catch((e) => e.message.split('\n')[0]);
+      if (unsettled) console.log(`WARN [${spec.name}] shot ${step.shot}: ${unsettled}`);
       const file = step.shot + '.png';
       const opts = { path: path.join(OUT, file) };
       if (step.clip) {
@@ -335,6 +343,10 @@ async function runSpec(browser, spec) {
   await context.addInitScript(HELPERS);
   const page = await context.newPage();
   const ctx = {};
+  if (Number(process.env.CPU_THROTTLE) > 1) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) });
+  }
 
   page.on('pageerror', (e) => {
     results.pageErrors++;

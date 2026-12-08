@@ -10,13 +10,13 @@
     { "name": "the dialog has a field for every setting",
       "assert": "document.querySelectorAll('#settings_dialog .settings_field').length === Object.keys(__astroPrefs.getSchema()).length && document.querySelectorAll('#settings_dialog .settings_field').length > 0" },
     { "name": "settings are listed in the defaults file's order",
-      "assert": "[...document.querySelectorAll('#settings_dialog .settings_field input')].map(i => i.id.replace('pref_', '')).join() === Object.keys(__astroPrefs.getSchema()).join()" },
+      "assert": "[...document.querySelectorAll('#settings_dialog [id^=pref_]')].map(i => i.id.replace('pref_', '')).join() === Object.keys(__astroPrefs.getSchema()).join()" },
     { "shot": "settings-dialog" },
 
     { "slider": ["#pref_time_scale", 3] },
     { "slider": ["#pref_sun_compression", 0.6] },
     { "slider": ["#pref_moonlight_gain", 0.5] },
-    { "wait": 300 },
+    { "eval": "probe.frames(3)" },
     { "name": "time scale: the top slider follows the dialog", "assert": "document.querySelector('#time_scale_range').value", "equals": "3" },
     { "name": "k: the scene uses the new value", "assert": "__astro.model.sunlight.compression", "equals": 0.6 },
     { "name": "k: the lil-gui slider follows the dialog",
@@ -60,7 +60,7 @@
       "assert": "[__astroPrefs.get('time_scale'), __astroPrefs.get('moonlight_gain')]", "equals": [2.5, 0.18] },
 
     { "click": "#settings_close" },
-    { "wait": 500 },
+    { "waitFor": "!document.querySelector('#settings_dialog')", "timeout": 5000 },
     { "name": "Close closes the dialog", "assert": "!document.querySelector('#settings_dialog')" },
 
     { "log": "Legacy keys: carried over when the server has nothing saved, then removed." },

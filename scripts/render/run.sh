@@ -39,7 +39,7 @@ SPEC_NAME=""
 
 # Playwright is pinned to v1.48.0 to match the image tag; bump both together.
 docker run --rm --network "$NET" --user "$(id -u):$(id -g)" -e HOME=/tmp \
-  -e BASE_URL="$BASE" -e VIEWPORT="$VIEWPORT" -e SPEC_NAME="$SPEC_NAME" \
+  -e BASE_URL="$BASE" -e VIEWPORT="$VIEWPORT" -e SPEC_NAME="$SPEC_NAME" -e CPU_THROTTLE="${CPU_THROTTLE:-}" \
   -v "$DRIVER_DIR:/render:ro" \
   -v "$SPECS_ABS:/specs:ro" \
   -v "$OUT_ABS:/out" \

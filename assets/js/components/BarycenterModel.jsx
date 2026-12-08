@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import ThreeModel from './ThreeModel';
 import Orbit from '../three/models/orbit';
 import Locator from '../three/lib/marker';
-import util from '../three/util';
 import { get as getPref } from '../lib/preferences';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 import simSettings, { setBaseEtPerWallSecond } from '../three/lib/sim-settings';
 import { exposeForTests } from '../three/lib/test-hook';
+import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/lib/lod';
 
 const DEFAULT_START_UTC = '2026-01-01T00:00:00';
 // NAIF id for the Sun — fetched as an extra trajectory to drive real lighting.
@@ -141,13 +141,24 @@ function lambertPhase(alpha) {
   return (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
 }
 
+// The night-lights slot below the near tier: black, so nothing glows, and the
+// material's shader is the same with or without the real map.
+const NO_LIGHTS = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+NO_LIGHTS.needsUpdate = true;
+
+// Level of detail (three/lib/lod.js): the near tier's detail maps, as material
+// slot -> texture-record field, and which of them hold sRGB data.
+const LOD_DETAIL = { emissiveMap: 'emissive', normalMap: 'normal' };
+const LOD_OPTIONS = { detail: LOD_DETAIL, srgb: ['emissiveMap'] };
+
 // Scratch vectors for the per-frame view-space light directions.
 const _sunView = new THREE.Vector3();
 const _reflView = new THREE.Vector3();
 
 // Patch a body's MeshStandardMaterial for real day/night lighting:
 //   - a night-lights emissive map shown only on the side facing away from the
-//     Sun (Earth), when `emissiveMap` is given;
+//     Sun (Earth), when `nightLights`. The map itself is a level-of-detail
+//     texture (near tier only); until then the slot holds NO_LIGHTS;
 //   - ambient dimmed to NIGHT_AMBIENT_SCALE on the night side, plus reflected
 //     light (moonlight / earthshine) from `uReflDirView`, when `reflected`.
 // Patches only the emissive and lights-end chunks, so the rest of the lighting
@@ -155,13 +166,13 @@ const _reflView = new THREE.Vector3();
 // uSunDirView and uReflDirView are unit directions in VIEW space (matching the
 // shader's normals); uReflColor is the reflected light's colour × intensity.
 // uSunDirView must track the Sun light so every terminator lines up.
-function applyBodyLighting(material, { emissiveMap = null, reflected = false } = {}) {
-  if (emissiveMap) {
-    // The night map is sRGB-encoded. Left untagged (three's default), its near-
-    // black pixels would be read as brighter linear values and, being additive,
-    // haze the whole night side grey instead of leaving dark ground between lights.
-    emissiveMap.colorSpace = THREE.SRGBColorSpace;
-    material.emissiveMap = emissiveMap;
+function applyBodyLighting(material, { nightLights = false, reflected = false } = {}) {
+  if (nightLights) {
+    // The night map is sRGB-encoded (BodyLod tags it; see srgb below). Left
+    // untagged, its near-black pixels would be read as brighter linear values
+    // and, being additive, haze the whole night side grey instead of leaving
+    // dark ground between lights.
+    material.emissiveMap = NO_LIGHTS;
     material.emissive = new THREE.Color(0xffffff);
     material.emissiveIntensity = NIGHT_LIGHTS_INTENSITY;
   }
@@ -183,7 +194,7 @@ function applyBodyLighting(material, { emissiveMap = null, reflected = false } =
         `#include <emissivemap_fragment>
         float sunElevation = dot( normalize( vNormal ), uSunDirView );
         float nightFactor = 1.0 - smoothstep( ${NIGHT_LIGHTS_ON.toFixed(3)}, ${NIGHT_LIGHTS_OFF.toFixed(3)}, sunElevation );
-        ${emissiveMap ? 'totalEmissiveRadiance *= nightFactor;' : ''}`
+        ${nightLights ? 'totalEmissiveRadiance *= nightFactor;' : ''}`
       )
       // Night side: ambient down to a floor, reflected light added as a
       // directional light would be (irradiance × Lambert), both through the
@@ -235,6 +246,16 @@ export default class BarycenterModel extends React.Component {
     this._focusRequested = false;
   }
 
+  componentWillUnmount() {
+    this.unmounted = true;
+    (this.orbits || []).forEach((e) => e.lod && e.lod.dispose());
+  }
+
+  // True when every body shows the level of detail its size calls for.
+  lodSettled() {
+    return (this.orbits || []).every((e) => e.lod.settled);
+  }
+
   async componentDidMount() {
     // Register this view's 1× rate so the global control's hint reflects
     // orbital time flow while a system is on screen.
@@ -258,15 +279,9 @@ export default class BarycenterModel extends React.Component {
             if (!traj || !traj.samples || !traj.samples.length) return null;
 
             const specs = await fetch(`/api/objects/${body.id}/size_and_shape`).then(okJson);
-            const map =
-              body.texture && body.texture.map
-                ? await util.loadTexture(`/images/${body.texture.map}`).catch(() => null)
-                : null;
-            // Night-lights map (Earth), shown only on the dark side.
-            const emissiveMap =
-              body.texture && body.texture.emissive
-                ? await util.loadTexture(`/images/${body.texture.emissive}`).catch(() => null)
-                : null;
+            // Open on the far tier (a 64 px thumbnail); level of detail loads
+            // more as a body grows on screen.
+            const farSet = await loadTierSet('far', body.texture, LOD_OPTIONS);
 
             // Real axial tilt + rotation sense/rate from SPICE (in ECLIPJ2000,
             // the scene frame). Best-effort: a body without orientation falls
@@ -275,7 +290,7 @@ export default class BarycenterModel extends React.Component {
               .then(okJson)
               .catch(() => null);
 
-            return { body, traj, specs, map, emissiveMap, orientation };
+            return { body, traj, specs, farSet, orientation };
           } catch (e) {
             console.warn(`Skipping ${body.name} in system view:`, String(e));
             return null;
@@ -464,7 +479,7 @@ export default class BarycenterModel extends React.Component {
     scene.add(this.baryLocator.object3d);
     scene.add(new THREE.AxesHelper(TARGET_SCENE_RADIUS * 0.5));
 
-    this.orbits = this.data.map(({ body, specs, map, emissiveMap, traj, orientation }) => {
+    this.orbits = this.data.map(({ body, specs, farSet, traj, orientation }) => {
       const orbit = new Orbit({ scale: this.scale });
       orbit.setBuffer(traj.samples);
       orbit.object3ds.forEach((o) => scene.add(o));
@@ -477,12 +492,22 @@ export default class BarycenterModel extends React.Component {
         roughness: 1,
         metalness: 0.05,
       });
-      if (map) material.map = map;
       const reflected = REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id)) || null;
+      const nightLights = !!(body.texture && body.texture.emissive);
       const lighting =
-        emissiveMap || reflected ? applyBodyLighting(material, { emissiveMap, reflected: !!reflected }) : null;
+        nightLights || reflected ? applyBodyLighting(material, { nightLights, reflected: !!reflected }) : null;
 
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(worldRadius, 48, 48), material);
+      // Maps and sphere detail follow the body's size on screen.
+      const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
+      const lod = new BodyLod({
+        name: body.name,
+        texture: body.texture,
+        mesh,
+        makeGeometry: (segments) => new THREE.SphereGeometry(worldRadius, segments, segments),
+        placeholders: nightLights ? { emissiveMap: NO_LIGHTS } : {},
+        initial: { tier: 'far', set: farSet },
+        ...LOD_OPTIONS,
+      });
 
       // Orient the body to its real IAU frame, expressed in ECLIPJ2000 (the
       // scene frame), at the orientation epoch: pole for the tilt, prime meridian
@@ -516,7 +541,7 @@ export default class BarycenterModel extends React.Component {
       locator.object3d.visible = this.guiSettings.markers;
       scene.add(locator.object3d);
 
-      return { orbit, mesh, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected };
+      return { orbit, mesh, lod, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected };
     });
 
     // Reflected light needs its source in the scene (the Earth–Moon system, not
@@ -695,7 +720,9 @@ export default class BarycenterModel extends React.Component {
     this.updateMinDistance(controls);
 
     const render = () => {
+      if (this.unmounted) return; // stop drawing once the view is gone
       const delta = clock.getDelta();
+      lodMonitor.frame(delta, renderer);
       if (this.guiSettings.animate) {
         this.et += delta * simSettings.timeScale * ET_PER_WALL_SECOND;
       }
@@ -718,11 +745,13 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
-      this.orbits.forEach(({ orbit, mesh, locator, tiltQuat, spinRate, spinEt0 }) => {
+      this.orbits.forEach(({ orbit, mesh, lod, locator, tiltQuat, spinRate, spinEt0, worldRadius }) => {
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
         if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
+        lod.update(projectedRadiusPx(worldRadius, pos, camera, viewportHeight));
+        mesh.material.normalScale.setScalar(getPref('relief_strength'));
 
         // Spin about the true pole at the real rate, phased off the same
         // ephemeris clock as the orbit. Compose tilt ∘ spin: spin is about the

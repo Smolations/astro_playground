@@ -91,5 +91,9 @@ defmodule AstroPlayground.Preferences do
 
   defp invalid(%{"type" => "boolean"}, value) when is_boolean(value), do: nil
   defp invalid(%{"type" => "boolean"}, _value), do: "must be true or false"
+  defp invalid(%{"type" => "choice", "options" => options}, value) do
+    if value not in options, do: "must be one of #{Enum.join(options, ", ")}"
+  end
+
   defp invalid(%{"type" => type}, _value), do: "has an unsupported type #{inspect(type)}"
 end

@@ -2,13 +2,12 @@ import React from 'react';
 import { Button, Header, Icon, Message, Modal } from 'semantic-ui-react';
 
 import * as prefs from '../lib/preferences';
+import SettingsField from './SettingsField';
 
 // Settings (#30): every user preference in one place. The form is generated
 // from the schema in priv/preferences.defaults.json, so a new setting needs no
 // UI work here. Changes apply live and save in the background; Reset, Export
 // and Import cover the whole set.
-
-const decimals = (step) => (String(step).split('.')[1] || '').length;
 
 function groups(schema) {
   const out = new Map();
@@ -18,52 +17,6 @@ function groups(schema) {
     out.get(g).push([key, spec]);
   });
   return [...out.entries()];
-}
-
-function Setting({ name, spec }) {
-  const value = prefs.get(name);
-  const id = `pref_${name}`;
-  const isDefault = value === spec.default;
-
-  if (spec.type === 'boolean') {
-    return (
-      <div className="settings_field">
-        <label htmlFor={id}>
-          <input id={id} type="checkbox" checked={!!value} onChange={(e) => prefs.set(name, e.target.checked)} />{' '}
-          {spec.label}
-        </label>
-        {spec.help && <div className="setting_help">{spec.help}</div>}
-      </div>
-    );
-  }
-
-  return (
-    <div className="settings_field">
-      <div className="setting_row">
-        <label htmlFor={id}>{spec.label}</label>
-        <input
-          id={id}
-          type="range"
-          min={spec.min}
-          max={spec.max}
-          step={spec.step}
-          value={value}
-          onChange={(e) => prefs.set(name, e.target.value)}
-        />
-        <span className="setting_value">{Number(value).toFixed(decimals(spec.step))}</span>
-        <Button
-          basic
-          compact
-          size="mini"
-          icon="undo"
-          title={`Default: ${spec.default}`}
-          disabled={isDefault}
-          onClick={() => prefs.set(name, spec.default)}
-        />
-      </div>
-      {spec.help && <div className="setting_help">{spec.help}</div>}
-    </div>
-  );
 }
 
 function download(text) {
@@ -138,7 +91,7 @@ export default function SettingsDialog() {
                 {group}
               </Header>
               {items.map(([key, spec]) => (
-                <Setting key={key} name={key} spec={spec} />
+                <SettingsField key={key} name={key} spec={spec} />
               ))}
             </section>
           ))}

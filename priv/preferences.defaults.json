@@ -40,6 +40,92 @@
       "label": "Earthshine strength",
       "group": "Lighting",
       "help": "Earthshine on the Moon's night side at full Earth (new moon), relative to sunlight. It scales with Earth's phase as seen from the Moon."
+    },
+    "relief_strength": {
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "label": "Terrain relief",
+      "group": "Lighting",
+      "help": "Strength of the terrain shading from a body's normal map (Earth, Charon), near tier only. 1 is the map as made; above 1 exaggerates mountains so they read on small screens; 0 turns it off. It shows most in low light near the terminator."
+    },
+    "lod_mid_px": {
+      "type": "number",
+      "default": 12,
+      "min": 2,
+      "max": 200,
+      "step": 1,
+      "label": "Mid tier from (px)",
+      "group": "Level of detail",
+      "help": "A body switches from the far tier (64 px thumbnail, low-poly sphere) to the mid tier (512 px map) once its on-screen radius reaches this many device pixels. A 64 px thumbnail runs out of texels at about 16 px; 12 switches early, so detail arrives before it's missed. It drops back only below 80% of the threshold, so it doesn't flicker at the boundary."
+    },
+    "lod_near_px": {
+      "type": "number",
+      "default": 96,
+      "min": 8,
+      "max": 2000,
+      "step": 4,
+      "label": "Near tier from (px)",
+      "group": "Level of detail",
+      "help": "On-screen radius (device pixels) for the near tier: the full-resolution map plus detail maps (night lights, normal map) and the finest sphere. A 512 px map runs out of texels at about 128 px; 96 promotes a little early, so a body framed by Focus gets its full detail."
+    },
+    "lod_max_tier": {
+      "type": "choice",
+      "default": "near",
+      "options": [
+        "far",
+        "mid",
+        "near"
+      ],
+      "label": "Highest tier",
+      "group": "Level of detail",
+      "help": "Cap every body at this tier. Lower caps save memory and loading at the cost of detail up close."
+    },
+    "lod_segments_far": {
+      "type": "number",
+      "default": 16,
+      "min": 8,
+      "max": 128,
+      "step": 4,
+      "label": "Sphere segments, far",
+      "group": "Level of detail",
+      "help": "Width and height segments of the sphere at the far tier."
+    },
+    "lod_segments_mid": {
+      "type": "number",
+      "default": 32,
+      "min": 8,
+      "max": 128,
+      "step": 4,
+      "label": "Sphere segments, mid",
+      "group": "Level of detail",
+      "help": "Width and height segments of the sphere at the mid tier."
+    },
+    "lod_segments_near": {
+      "type": "number",
+      "default": 64,
+      "min": 8,
+      "max": 128,
+      "step": 4,
+      "label": "Sphere segments, near",
+      "group": "Level of detail",
+      "help": "Width and height segments of the sphere at the near tier."
+    },
+    "lod_release_textures": {
+      "type": "boolean",
+      "default": true,
+      "label": "Free textures on drop",
+      "group": "Level of detail",
+      "help": "When a body drops to a lower tier, free the higher tier's textures from GPU memory. Off keeps them, so zooming back in is instant but memory only grows."
+    },
+    "lod_overlay": {
+      "type": "boolean",
+      "default": false,
+      "label": "Show LoD overlay",
+      "group": "Level of detail",
+      "help": "Overlay each body's tier and on-screen size, with the frame time and estimated texture memory."
     }
   }
 }

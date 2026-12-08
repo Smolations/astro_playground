@@ -107,6 +107,28 @@ export default class Spheroid extends AstroGroup {
     return new THREE.Line( geometry, material );
   }
 
+  // The body's mesh: its material and geometry are level-of-detail swapped
+  // (three/lib/lod.js).
+  get mesh() {
+    return this[_spheroid];
+  }
+
+  // Largest radius (scene units), for sizing the body on screen.
+  get radius() {
+    return Math.max(this.specs.equatorialRadiusLarge, this.specs.polarRadius, this.specs.equatorialRadiusSmall);
+  }
+
+  // The triaxial ellipsoid at `segments` width/height segments. y is the polar
+  // axis (the group is rotated so it ends up as the pole).
+  makeGeometry(segments) {
+    const xRadius = this.specs.equatorialRadiusLarge;
+    const yRadius = this.specs.polarRadius;
+    const zRadius = this.specs.equatorialRadiusSmall;
+    const geometry = new THREE.SphereGeometry( yRadius, segments, segments );
+    geometry.applyMatrix4( new THREE.Matrix4().makeScale( xRadius / yRadius, 1, zRadius / yRadius ) );
+    return geometry;
+  }
+
   getSpheroid(xRadius, yRadius, zRadius, maps) {
     const isStar = this.specs.type === 'star';
 
@@ -114,10 +136,15 @@ export default class Spheroid extends AstroGroup {
     // at the equator, we will modify those scales later
     const geometry = new THREE.SphereGeometry( yRadius, 64, 64 );
 
+    // Maps normally arrive later, through level of detail; the scales apply
+    // whenever a displacement or normal map is set. The body view sets the
+    // normal scale each frame from the relief_strength setting.
     const matOpts = {
       color: 0xffffff,
       metalness: 0.1,
       roughness: 1,
+      displacementScale: 0.1,
+      normalScale: new THREE.Vector2( 0.5, 0.5 ),
     };
 
     // use this to make the "triaxial ellipsoid"
@@ -132,11 +159,9 @@ export default class Spheroid extends AstroGroup {
     }
     if (maps.displacementMap) {
       matOpts.displacementMap = maps.displacementMap;
-      matOpts.displacementScale = 0.1;
     }
     if (maps.normalMap) {
       matOpts.normalMap = maps.normalMap;
-      matOpts.normalScale = new THREE.Vector2( 0.5, 0.5 );
     }
 
     const material = new THREE.MeshStandardMaterial( matOpts );
