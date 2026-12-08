@@ -12,7 +12,7 @@ import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/li
 import { get as getPref } from '../lib/preferences';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
-import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
+import Rings, { applyRingShadow, loadRingTexture, ringsFor } from '../three/lib/rings';
 import { SUN_RADIUS_KM, createEclipseUniforms } from '../three/lib/eclipses';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
@@ -279,6 +279,8 @@ export default class SpheroidModel extends React.Component {
         eclipse: createEclipseUniforms(),
       });
       body.add(this.rings.mesh);
+      // The rings shade the planet too.
+      applyRingShadow(body.mesh.material, this.rings.shadowUniforms);
     }
     console.log(this[_body].toString());
 
@@ -311,6 +313,7 @@ export default class SpheroidModel extends React.Component {
       planet: { pos: new THREE.Vector3(), radius: this[_body].radius },
       camera,
     });
+    this.rings.updatePlanetShadow(camera);
   }
 
   render() {

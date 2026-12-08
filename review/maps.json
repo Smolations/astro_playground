@@ -268,7 +268,21 @@
       "check": [
         "Saturn's rings from their sunlit (south) face, the Sun 8.7° below the ring plane: the bright B ring, the dark Cassini Division, the A ring with the thin Encke Gap near its edge, and the faint, translucent C ring inside.",
         "The planet's shadow crosses the rings behind the planet, with a soft penumbral edge, and the rings stay in Saturn's equator.",
-        "The rings don't light or dim the planet itself; the rings' shadow on the planet isn't modelled."
+        "The rings don't light the planet itself. Their shadow is on the hidden northern hemisphere here (see the next shot)."
+      ]
+    },
+    {
+      "eval": "window.noon = (() => { const s = __astro.model.orbits.find((o) => o.body.name === 'Saturn'); const d = __astro.model.sunDirWorld.clone().applyQuaternion(s.mesh.quaternion.clone().invert()); return Math.atan2(-d.z, d.x) * 180 / Math.PI; })(); noon"
+    },
+    {
+      "eval": "probe.lookAtPoint('Saturn', 6.5, noon, 3)"
+    },
+    {
+      "shot": "saturn-ring-shadow",
+      "check": [
+        "Looking down on Saturn's noon meridian from just north of the rings: the rings' shadow is a band across the northern hemisphere, north of the equator, with the Sun south of the rings.",
+        "The band has the rings' structure: a grey edge nearest the equator (the thin C ring), then black (the B ring), a lighter stripe (the Cassini Division), and a dark outer band (the A ring). The shadow edges follow the planet's curve.",
+        "Below the band the rings' near side crosses the planet's southern half as a dim translucent band, from their unlit face."
       ]
     },
     {

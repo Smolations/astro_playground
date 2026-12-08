@@ -80,6 +80,6 @@ A feature that's only partly checkable automatically says so here.
 | Orbits, trails, guides, markers | `controls`: the trail follows the orbit across a jump; `smoke`: finite positions | **Partly:** `system`, smooth arcs, coplanarity, framing, marker legibility |
 | Single-body showcase view | `smoke`; `lighting` (Showcase = 1 AU, True = 1/r²) | **Mostly eyes:** `body`, consistent framing and tilt, seams, provenance badges |
 | Textures and provenance badges | `textures`: landmarks sit at their real longitudes in the image files | **Partly:** `body`; `maps`, the landmarks on the rendered body |
-| Saturn's rings | `rings`: plane, Sun side, planet shadow, unlit face, radial map (pixels) | **Partly:** `maps` saturn-rings-*, that the rings look like rings: gaps, translucency, shadow edge |
+| Saturn's rings | `rings`: plane, Sun side, planet shadow, ring shadow on the planet, unlit face, radial map (pixels) | **Partly:** `maps` saturn-rings-*, that the rings look like rings: gaps, translucency, shadow edge |
 | Terrain relief (normal maps) | `lod`: the setting reaches both views and changes the picture (pixels); `relief`: each derived map loads and shades the right way (Olympus Mons) | **Partly:** `daynight` earth-relief-himalaya, `maps` relief shots, that it reads as terrain, with no artifacts |
 | API contract | backend suite (#33) | none |
