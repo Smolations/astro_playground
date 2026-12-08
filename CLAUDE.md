@@ -144,8 +144,8 @@ just the system view zoomed in. All in `BarycenterModel`:
   trajectory (`this.sunOrbit`, reusing the `Orbit` class) and drives a
   `DirectionalLight` aimed from its true direction each frame — so bodies show
   real phases/terminators. Ambient is low (`AMBIENT_INTENSITY`) so the dark side
-  reads. Skipped for the Solar-System barycenter (observer `'0'`, Sun ≈ centre),
-  which keeps a fixed key light.
+  reads. Among the planets (observer `'0'`) the Sun is one of the bodies
+  instead: see **The Sun and planets** below.
 - **Sunlight brightness modes (#28 item 2), both views.** These live in
   `three/lib/sunlight.js`. Sun and ambient intensity scale with the body's or
   system's real distance from the Sun. The **Sunlight** GUI folder sets the mode:
@@ -159,9 +159,8 @@ just the system view zoomed in. All in `BarycenterModel`:
   Compressed, body = Showcase). k is one shared setting, the `sun_compression`
   preference (see **Settings** below); the mode is not persisted. The system view takes its
   distance from barycenter→Sun each frame, and the body view from one
-  Sun-relative sample at mount. The Solar System barycenter view keeps its fixed
-  key light; a real point light at the Sun is deferred to the Sun + planets
-  finale (#4).
+  Sun-relative sample at mount. The Solar System view applies the mode per
+  body (below).
 - **Moonlight and earthshine (#28 item 5).** Reflected light acts as a second,
   weak sun from the source body's true position. It lights only the target's
   night-side hemisphere that faces the source, and is scaled by the source's
@@ -189,6 +188,26 @@ just the system view zoomed in. All in `BarycenterModel`:
   turns it off. The geometry uses true radii and positions (not the meshes),
   so a future exaggerated scale (#4) won't distort shadows. Verified against
   SPICE at the 2026-08-12 total solar and 2026-03-03 total lunar eclipses.
+- **The Sun and planets (#4).** The Solar System barycenter view
+  (`three/lib/central-sun.js`). The Sun is a body there, so one directional
+  light can't do: it's a **point light at the Sun's true position**, with no
+  distance attenuation (three's has a 0.01 floor that would clip Mercury
+  under True). Each body's falloff (the brightness mode) scales **its own
+  material colour** (body, clouds, rings), which is the same as scaling the
+  sunlight and ambient reaching it; night lights are left alone. The Sun is
+  unlit (`MeshBasicMaterial`), with a glow at least 28 px across. The
+  eclipse and ring patches take the Sun as either a directional or a point
+  light. Each body gets its own Sun direction for the day/night patch, and
+  the Received readout is the followed body's.
+- **Scale (#4).** `three/lib/min-size.js`, every system view. Every body
+  keeps its true position and orbit but is drawn at least `min_body_px`
+  (default 3) pixels in radius; zoomed in past that, it's true scale, and
+  0 is true scale throughout. Lighting, eclipses and orbits use the true
+  radii. Uniform exaggeration was rejected: a Sun big enough to keep Earth
+  visible swallows Mercury. To reach a true-scale Earth from 30 AU the near
+  plane follows the camera (`fitNearPlane`: half the gap to the nearest
+  drawn surface, rings included, never beyond the old 0.01), and the zoom
+  cap is 3 radii with no fixed floor.
 - **Focus body** (GUI button). Dollies the camera to frame the *followed* body at
   a lit 3/4 angle (`FRAME_RADII`, offset off the Sun direction by
   `FOCUS_SUN_AZIMUTH_DEG`), eased over `FOCUS_SECONDS` via `Clock.getDelta` +
@@ -301,9 +320,8 @@ closer system view. One metric: a body's on-screen radius in device pixels
   the texture tool (#40, `normals_from_heights` in `tools/textures/fetch.py`):
   area-averaged, physical slopes with cos(lat) spacing, OpenGL convention
   (red east, green north), no-data drawn flat, and a baked exaggeration
-  (`strength` in the manifest, TIER5). Phobos is too small to reach near in
-  the system view (the camera keeps a minimum surface gap); the body view
-  shows it.
+  (`strength` in the manifest, TIER5). Phobos reaches near in the system
+  view once focused (the near plane follows the camera in, #4).
 - **Longitude convention.** Texture centre = lon 0. Many USGS/PDS products
   centre on 180; the manifest marks them `center_lon: 180` and the tool rolls
   them half a map. `tools/textures/test_landmarks.py` checks real landmarks
@@ -501,9 +519,10 @@ Revival directions: (1) findability markers ✅ · (2) moon systems ✅ (Earth,
 Jupiter, Mars, Saturn, Pluto, Uranus, Neptune — every system with available
 ephemeris; Saturn's 14 named moons from `sat427.bsp`, six textured with NASA
 public-domain enhanced-colour Cassini mosaics — Titan stays grayscale, and
-the five co-orbitals stay bland; the map hunt after #40 added the five Uranian moons (Voyager 2, southern hemispheres), Deimos, Phoebe, and hand-drawn `synthetic` maps for Amalthea and Hyperion, plus relief for Mimas, Tethys, Dione, Rhea, Phoebe and Enceladus; the six Schenk maps were found half a turn out and fixed — see `BODIES.md`) · (3) **Sun + planets finale**
-— forces the deferred true-vs-exaggerated **scale toggle** (issue #4,
-intentionally held).
+the five co-orbitals stay bland; the map hunt after #40 added the five Uranian moons (Voyager 2, southern hemispheres), Deimos, Phoebe, and hand-drawn `synthetic` maps for Amalthea and Hyperion, plus relief for Mimas, Tethys, Dione, Rhea, Phoebe and Enceladus; the six Schenk maps were found half a turn out and fixed — see `BODIES.md`) · (3) **Sun + planets finale** (#4): the Sun as a point light among the
+planets, a minimum on-screen size instead of a scale toggle, per-body orbit
+windows (whole trails from Mercury to Pluto) and a log time slider up to
+10,000×.
 
 Open GitHub issues track the rest: #3 kernel caching/subsetting, #8 UI polish,
 #9 project-specific Claude skills. Done: #10 system-view Focus + real Sun

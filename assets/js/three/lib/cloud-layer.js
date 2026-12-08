@@ -78,6 +78,11 @@ export default class CloudLayer {
     this.mesh.visible = on && !!this.material.alphaMap;
   }
 
+  // Grow with the body when it's drawn above true size (min-size.js).
+  inflate(s) {
+    this.mesh.scale.setScalar(CLOUD_ALTITUDE * s);
+  }
+
   // Drift angle (rad) after `days` of simulated time.
   static driftRad(days) {
     return (CLOUD_DRIFT_DEG_PER_DAY * days * Math.PI) / 180;

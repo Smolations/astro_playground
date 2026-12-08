@@ -12,6 +12,16 @@
       "group": "Simulation",
       "help": "Global simulation speed multiplier, shared by every animated view (the slider at the top of the system and body views). Logarithmic: 1× runs a lunar month a minute; the top end, about 12 years a second, is for the outer planets."
     },
+    "min_body_px": {
+      "type": "number",
+      "default": 3,
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "label": "Minimum body size (px)",
+      "group": "Scale",
+      "help": "System views: draw every body at least this many pixels in radius, at its true position, so the planets show from across the Solar System. Zoomed in past this size, everything is true scale. 0 draws true scale throughout."
+    },
     "sun_compression": {
       "type": "number",
       "default": 0.25,

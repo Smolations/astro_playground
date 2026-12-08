@@ -15,6 +15,7 @@ import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
 import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
 import CentralSun, { sunMaterial } from '../three/lib/central-sun';
+import { fitNearPlane, minSizeScale } from '../three/lib/min-size';
 import {
   SUN_RADIUS_KM, applyEclipses, createEclipseUniforms, pickOccluders, sunVisibility, updateEclipseUniforms,
 } from '../three/lib/eclipses';
@@ -75,10 +76,8 @@ const _spinQ = new THREE.Quaternion();
 // Zoom-in cap for a focused body: closest approach leaves a full body-diameter
 // of empty space between the camera and the surface, so distance-to-centre =
 // radius + diameter = 3× radius. Sizing the cap to the body keeps a tiny moon
-// (Earth's Moon in the system view) reachable, where a fixed floor left it a
-// distant speck. Floored by MIN_SURFACE_GAP so a very small body can't dolly
-// past the near clip plane.
-const MIN_SURFACE_GAP = 0.02;
+// (Earth's Moon in the system view, Earth among the planets) reachable; the
+// near plane follows the camera in (min-size.js), so nothing clips.
 
 // Zoom-in cap when following the barycenter itself (no single focused body).
 const BARY_MIN_DISTANCE = 0.15;
@@ -595,7 +594,7 @@ export default class BarycenterModel extends React.Component {
     }
     const entry = this.orbits.find((o) => o.body && o.body.name === this.guiSettings.follow);
     const r = entry ? entry.worldRadius : 0;
-    controls.minDistance = r > 0 ? r + Math.max(2 * r, MIN_SURFACE_GAP) : BARY_MIN_DISTANCE;
+    controls.minDistance = r > 0 ? 3 * r : BARY_MIN_DISTANCE;
   }
 
   // Each body streams its own next window as the clock nears its end
@@ -702,7 +701,7 @@ export default class BarycenterModel extends React.Component {
     const entry = this.orbits.find((o) => o.body && o.body.name === name);
     if (!entry) return;
 
-    const d = Math.max(FRAME_RADII * entry.worldRadius, entry.worldRadius + MIN_SURFACE_GAP);
+    const d = FRAME_RADII * entry.worldRadius;
 
     // Dolly straight in along the CURRENT sightline: keep the user's orientation
     // (don't reorient the orbital plane — a sun-relative angle could swing the
@@ -778,12 +777,21 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
-      this.orbits.forEach(({ orbit, mesh, lod, clouds, rings, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius }) => {
+      this.orbits.forEach((entry) => {
+        const { orbit, mesh, lod, clouds, rings, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius } = entry;
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
         if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
-        const px = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
+        // Drawn at least min_body_px in radius (min-size.js); detail follows
+        // the size drawn.
+        const truePx = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
+        const inflate = minSizeScale(truePx);
+        const px = truePx * inflate;
+        mesh.scale.setScalar(inflate);
+        if (clouds) clouds.inflate(inflate);
+        if (rings) rings.mesh.scale.setScalar(inflate);
+        entry.drawnRadius = (rings ? rings.outerWorld : worldRadius) * inflate;
         lod.update(px);
         // (The Sun's unlit material has no relief.)
         if (mesh.material.normalScale) mesh.material.normalScale.setScalar(getPref('relief_strength'));
@@ -844,6 +852,7 @@ export default class BarycenterModel extends React.Component {
       if (this._focus) this.stepFocus(camera, controls, delta);
       else this.applyFollow(camera, controls);
       controls.update();
+      fitNearPlane(camera, this.orbits.map((e) => ({ pos: e.mesh.position, radius: e.drawnRadius || e.worldRadius })));
 
       // Day/night blend: hand each night-lit body the Sun direction in view
       // space (the frame its shader's vNormal lives in), from the final camera.
