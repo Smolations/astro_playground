@@ -335,10 +335,17 @@ open items from the original project README.
 
 ## Sourcing and licensing
 
-Texture binaries are **not committed to this repository** (`.gitignore` excludes
-`assets/static/images`), the same policy applied to SPICE kernels. They are
-fetched on demand. Provenance for each is recorded in the `textures` table
-(`source`, `source_url`, `license`, `attribution`, `resolution`, `fidelity`).
+The processed images (`assets/static/images`, with their level-of-detail
+variants) **are committed** (#30), so a fresh clone renders without reaching a
+dozen external sources, some of which rename or move files. Unlike SPICE
+kernels they're small (about 13 MB). `SHA256SUMS` beside them records the
+committed bytes (`cd assets/static/images && sha256sum -c SHA256SUMS`), and
+the texture tool (`tools/textures/fetch.py`) is the rebuild path: it rewrites
+the list on every run, `--verify` checks the images against it, and
+`--check-sources` re-fetches to a scratch folder to show whether a source
+still serves the same files. Provenance for each is recorded in the `textures`
+table (`source`, `source_url`, `license`, `attribution`, `resolution`,
+`fidelity`) and in the manifest.
 
 **USGS Astrogeology / Astropedia** — <https://astrogeology.usgs.gov/search>
 The authoritative source going forward. Mission-derived, public domain, stable,
