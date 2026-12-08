@@ -44,14 +44,15 @@ Of **47 physical bodies** tracked (plus 10 barycenters, which have no surface),
   plus Amalthea and Hyperion, whose only global maps are hand-drawn relief.
 - **13** have nothing usable: small moons never resolved, listed in
   `UNOBTAINABLE` in `tools/textures/manifest.py`.
-- **12** have a normal map for relief (see *Relief* below).
+- **14** have a normal map for relief (see *Relief* below).
 
 Normal maps are far scarcer than colour maps. Notably **Io, Ganymede and
 Callisto have excellent colour but no usable global topography.**
 
 ### Relief (#40)
 
-Eight bodies ship a normal map: Earth's is Solar System Scope's own, and seven
+#40 shipped eight normal maps (the hunt after it added six of Saturn's moons;
+see *The Saturn system*). Earth's is Solar System Scope's own, and seven
 are **derived** by `tools/textures/fetch.py` from public-domain elevation
 models: Mercury, Venus, the Moon, Mars, Phobos, Pluto and Charon. The tool
 area-averages the DEM down to the texture's size and takes physical slopes
@@ -253,9 +254,14 @@ the 9 majors — Mimas `601`, Enceladus `602`, Tethys `603`, Dione `604`, Rhea
 co-orbitals Helene `612`, Telesto `613`, Calypso `614`, Methone `632`,
 Polydeuces `634`. **Seven now carry textures.** The six mid-size icy moons —
 Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus — use NASA public-domain
-**enhanced-colour** global mosaics (Cassini ISS, P. Schenk 2014, via Wikimedia
-Commons; `real`). These are exaggerated IR-GRN-UV composites, not true colour —
-the moons are near-neutral gray to the eye — so the provenance panel says so.
+**enhanced-colour** global mosaics (Cassini ISS, P. Schenk 2014, PIA18434–18439
+from the NASA Photojournal; `real`). These are exaggerated IR-GRN-UV
+composites, not true colour — the moons are near-neutral gray to the eye — so
+the provenance panel says so. They're **centred on 180°**: until the roll was
+added, all six rendered half a turn out. Matched against each moon's
+independent SPC relief, Dione, Rhea and Tethys line up at exactly 0° after the
+roll (and not before); Herschel on Mimas, Odysseus on Tethys and Iapetus' dark
+leading hemisphere land where they should (`test_landmarks.py`).
 Colour is also the only route that covers **Mimas** at all (USGS has no Mimas
 photomosaic). **Titan** has no public-domain colour surface map, so it keeps the
 USGS grayscale 938 nm ISS mosaic (`partial` — coarse, haze-limited).
@@ -264,15 +270,20 @@ unseen; lon 0 at the centre, confirmed by cross-correlating it with the SPC
 albedo map). **Hyperion** has only Stooke's hand-drawn shaded relief
 (`synthetic`, shading baked in). The five co-orbitals have no global map.
 
-**Relief:** Mimas, Rhea and Phoebe get normal maps from Gaskell's Cassini
-stereophotoclinometry radius maps (PDS, 2025), and Enceladus from Bland et
-al. 2019 (USGS; 93% coverage, with some gridding ripple). For the round moons
+**Relief:** Mimas, Tethys, Dione, Rhea and Phoebe get normal maps from
+Gaskell's Cassini stereophotoclinometry radius maps (PDS, 2025), and
+Enceladus from Bland et al. 2019 (USGS; 93% coverage, with some gridding
+ripple). Tethys' and Dione's models come as an equatorial band (to ±55°) and
+two polar stereographic caps; the fetch warps all three onto one global grid
+(`mosaic_dem`, the band on top), for full coverage with no seam. Enceladus'
+relief follows its DEM's label (centred on 180, east positive); unlike the
+others, its 2.2 km grid is too coarse to confirm the longitude against the
+USGS ISS mosaic, which does confirm the colour map. For the round moons
 the best-fit ellipsoid is subtracted first, so their bulk shape isn't painted
 on a sphere as shading; Phoebe, irregular, keeps its shape (as Phobos does).
-Herschel lands at 112°W on Mimas and Tirawa at 151°W 34°N on Rhea, as they
-should. Dione and Tethys have SPC models too, split into an equatorial band
-and polar files: not wired yet. Titan's RADAR topography (269 MB, mostly
-interpolated) isn't either. The ring/inner
+Herschel lands at 112°W on Mimas, Tirawa at 151°W 34°N on Rhea and Odysseus
+at 129°W 33°N on Tethys, as they should. Titan's RADAR topography (269 MB,
+mostly interpolated) isn't wired. The ring/inner
 shepherds (Janus, Epimetheus, Atlas, Prometheus, Pandora, Pan, …) are not in
 `sat427` and stay untracked.
 
@@ -443,13 +454,11 @@ returns and its maps prove better than the USGS equivalents.
 1. **The rings' shadow on Saturn**: the rings are drawn and shadowed by the
    planet, but don't yet shadow it. Uranus' and Neptune's faint rings aren't
    drawn.
-2. **Dione and Tethys relief** — Cassini SPC models exist, split into an
-   equatorial band and polar files.
-3. **Colour for Pluto and Triton** — NASA PD global colour maps exist (PIA11707
+2. **Colour for Pluto and Triton** — NASA PD global colour maps exist (PIA11707
    Pluto MVIC, PIA18668 Triton by Schenk); their projections and how
    "enhanced" they are need checking before they replace the current maps.
-4. **Titan** — no public-domain colour surface map; RADAR topography is a 269 MB
+3. **Titan** — no public-domain colour surface map; RADAR topography is a 269 MB
    archive, mostly interpolated.
-5. **Uranian relief** — Schenk's stereo DEMs aren't released.
-6. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx, Nereid and the
+4. **Uranian relief** — Schenk's stereo DEMs aren't released.
+5. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx, Nereid and the
    co-orbitals** — no real imagery exists; they stay plain spheres.

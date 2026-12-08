@@ -31,6 +31,7 @@ rewriting SHA256SUMS.
 """
 
 import argparse
+import math
 import os
 import shutil
 import subprocess
@@ -215,6 +216,32 @@ def read_dem(src, width, raw=None):
     return heights, valid
 
 
+def mosaic_dem(paths, dest):
+    """One global equirectangular DEM from several tiles, e.g. an SPC
+    equatorial band and its polar stereographic caps. The output is in the
+    LAST tile's projection and pixel size, extended to the whole globe; tiles
+    are drawn in order, so later ones win where they overlap (put the best
+    one last). Gaps stay no-data."""
+    from osgeo import gdal, osr
+
+    gdal.UseExceptions()
+    top = gdal.Open(paths[-1])
+    srs = osr.SpatialReference(wkt=top.GetProjection())
+    r = srs.GetSemiMajor()
+    gt = top.GetGeoTransform()
+    nodata = -3.4028227e38
+    out = gdal.Warp(
+        dest, list(paths), format="GTiff", dstSRS=top.GetProjection(),
+        outputBounds=(-math.pi * r, -math.pi / 2 * r, math.pi * r, math.pi / 2 * r),
+        xRes=gt[1], yRes=abs(gt[5]), resampleAlg="bilinear",
+        dstNodata=nodata, outputType=gdal.GDT_Float32,
+    )
+    if out is None:
+        raise RuntimeError("gdal could not mosaic the DEM tiles")
+    out.FlushCache()
+    return dest
+
+
 def normals_from_heights(heights, valid, radius_m, strength=1.0):
     """Tangent-space normal map (uint8 RGB) of an equirectangular height field
     (rows north to south, columns west to east, lon wrapping), in the OpenGL
@@ -322,6 +349,31 @@ def process(entry, force=False, out_dir=OUT_DIR):
 
     if not download(url, raw_path):
         return "failed"
+
+    # Tiles drawn under the main one (a DEM split into a band and polar
+    # caps): download them and mosaic everything into one global raster.
+    extra = []
+    for i, part in enumerate(entry.get("underlay", [])):
+        log(f"           + {part}")
+        part_path = os.path.join(out_dir, f".raw_{entry['out']}.part{i}{os.path.splitext(part)[1]}")
+        extra.append(part_path)
+        if not download(part, part_path):
+            for path in [raw_path] + extra:
+                if os.path.exists(path):
+                    os.remove(path)
+            return "failed"
+    if extra:
+        mosaic = os.path.join(out_dir, f".raw_{entry['out']}.mosaic.tif")
+        try:
+            mosaic_dem(extra + [raw_path], mosaic)
+        except RuntimeError as exc:
+            log(f"    ERROR {exc}")
+            os.remove(raw_path)
+            return "failed"
+        finally:
+            for path in extra:
+                os.remove(path)
+        os.replace(mosaic, raw_path)
 
     try:
         recentre = entry.get("center_lon") == 180

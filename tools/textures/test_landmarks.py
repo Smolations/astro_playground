@@ -3,7 +3,8 @@
 The app expects texture centre = longitude 0 (east positive), and many USGS
 and PDS products put 180 there instead (`center_lon: 180` in the manifest).
 A map half a turn out still looks like a planet, so these tests look up known
-features by longitude and latitude. Before #40, five maps failed them.
+features by longitude and latitude. Before #40, five maps failed them; after
+it, the six Schenk maps of Saturn's moons did too.
 
     docker compose run --rm --entrypoint python3 textures tools/textures/test_landmarks.py
 """
@@ -55,6 +56,35 @@ class ColourMaps(unittest.TestCase):
         self.assertLess(box(a, -165, -125, 20, 50), box(a, -180, 180, -60, 60) - 15)
 
 
+class SaturnMoonColourMaps(unittest.TestCase):
+    """Schenk's maps are centred on 180. Lined up against each moon's
+    independent SPC relief, their edges match at 0 shift, not half a turn."""
+
+    def edge_match(self, body, shift_deg):
+        # At 720 px wide: features a few pixels across in both maps.
+        size = (720, 360)
+        c = np.asarray(Image.open(os.path.join(IMAGES, f"{body}_2k_color.jpg")).convert("L").resize(size), float)
+        n = np.asarray(Image.open(os.path.join(IMAGES, f"{body}_2k_normal.png")).convert("RGB").resize(size), float)
+        h, w = c.shape
+        rows = slice(h // 6, h - h // 6)  # ±60°: the caps stretch
+        edges = np.hypot(*np.gradient(c))[rows]
+        tilt = np.hypot(n[..., 0] - 128, n[..., 1] - 128)[rows]
+        edges = np.roll(edges, int(shift_deg / 360 * w), axis=1)
+        return np.corrcoef(edges.ravel(), tilt.ravel())[0, 1]
+
+    def test_dione_rhea_and_tethys_line_up_with_their_relief(self):
+        for body in ("dione", "rhea", "tethys"):
+            with self.subTest(body=body):
+                aligned, turned = self.edge_match(body, 0), self.edge_match(body, 180)
+                self.assertGreater(aligned, 0.08)
+                self.assertGreater(aligned, turned + 0.06)
+
+    def test_iapetus_leading_side_is_dark(self):
+        # Cassini Regio covers the leading hemisphere, centred on 90W.
+        a = load("iapetus_2k_color.jpg")
+        self.assertLess(box(a, -135, -45, -30, 30), box(a, 45, 135, -30, 30) - 60)
+
+
 class NormalMaps(unittest.TestCase):
     """Red is east, green north (0.5 = flat): a volcano's flanks lean out."""
 
@@ -80,6 +110,18 @@ class NormalMaps(unittest.TestCase):
         east = self.tilt("mimas_2k_normal.png", -102, -98, -4, 1)
         self.assertGreater(west[0], 0.15)
         self.assertLess(east[0], -0.15)
+
+    def test_odysseus_on_tethys_is_at_129w_33n(self):
+        # A 445 km basin, built by mosaicking the SPC band and its north cap:
+        # its walls lean in, toward the centre, on all four sides.
+        west = self.tilt("tethys_2k_normal.png", -158, -143, 20, 45)
+        east = self.tilt("tethys_2k_normal.png", -115, -100, 20, 45)
+        north = self.tilt("tethys_2k_normal.png", -145, -112, 48, 58)
+        south = self.tilt("tethys_2k_normal.png", -145, -112, 5, 15)
+        self.assertGreater(west[0], 0.04)
+        self.assertLess(east[0], -0.04)
+        self.assertLess(north[1], -0.03)
+        self.assertGreater(south[1], 0.03)
 
     def test_maxwell_montes_on_venus_is_at_3e_65n(self):
         # Venus' highest mountains: the relief there dwarfs the lowland plains.

@@ -284,6 +284,19 @@
       return rad;
     },
 
+    // Body view: pin the spin so longitude `lon` (deg, east positive) faces
+    // the camera. Texture lon 0 is the mesh's local +X and 90E its -Z, and a
+    // spin of s carries lon L to L + s. Returns the spin (rad).
+    faceLon: async (lon) => {
+      const { model: m, camera } = h();
+      await window.probe.pinSpin(0);
+      const mesh = m.lod.mesh;
+      mesh.updateMatrixWorld(true);
+      const v = mesh.worldToLocal(camera.position.clone());
+      const camLon = Math.atan2(-v.z, v.x);
+      return window.probe.pinSpin(camLon - (lon * Math.PI) / 180);
+    },
+
     // Seconds between the system view's clock and the real current time.
     etOffsetFromNow: async () => Math.abs(h().model.et - (await window.probe.etOf(nowUtc()))),
 

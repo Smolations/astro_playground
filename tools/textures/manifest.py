@@ -82,26 +82,33 @@ _MOSAIC = "https://planetarymaps.usgs.gov/mosaic"
 _SPC_COLLECTIONS = "satellite-{}.cassini.shape-models-maps"
 
 
-# --- NASA/Cassini enhanced-colour maps, public domain via Wikimedia Commons ---
+# --- NASA/Cassini enhanced-colour maps, public domain (NASA Photojournal) ---
 # Paul Schenk's 2014 global colour mosaics of the mid-size icy moons (Cassini
 # ISS, PIA18434-18439). These are ENHANCED colour (IR-GRN-UV composites that
 # exaggerate real compositional differences — the moons are near-neutral gray to
-# the eye), not true colour. NASA work, public domain; the Commons file pages
-# carry the PD-USGov template. Commons hosts the full-res originals (5-19 MB); we
-# downsample to 2k on fetch.
-_SCHENK = "Wikimedia Commons — NASA/JPL-Caltech/SSI/LPI (Cassini ISS)"
-_SCHENK_URL = "https://commons.wikimedia.org/wiki/Category:Maps_of_Saturn%27s_moons"
+# the eye), not true colour. NASA work, public domain. The originals (2-10 MB,
+# up to 14134x7067) come from NASA's own asset host; the Wikimedia Commons
+# copies used before are the same images (r = 0.9997) and rate-limit fetches.
+# We downsample to 2k on fetch.
+# They're centred on 180 (rolled on fetch). Matched against the independent
+# SPC/USGS relief, Dione, Rhea and Tethys line up at exactly 180 and not at 0;
+# Herschel on Mimas, Odysseus on Tethys and Iapetus' dark leading side
+# (Cassini Regio) land right only after the roll (test_landmarks.py).
+_SCHENK = "NASA Photojournal — NASA/JPL-Caltech/SSI/LPI (Cassini ISS)"
 _SCHENK_LICENSE = "Public Domain (NASA)"
 _SCHENK_ATTRIB = "NASA / JPL-Caltech / SSI / LPI (enhanced colour, P. Schenk 2014)"
 
 
-def _schenk(body, spice_id, path, out):
+def _schenk(body, spice_id, pia, out):
     return {
         "body": body, "spice_id": spice_id, "kind": "color", "out": out,
-        "url": f"https://upload.wikimedia.org/wikipedia/commons/{path}",
-        "source": _SCHENK, "source_url": _SCHENK_URL,
+        "url": ("https://assets.science.nasa.gov/content/dam/science/psd/photojournal/"
+                f"pia/pia18/{pia.lower()}/{pia}.jpg"),
+        "source": _SCHENK,
+        "source_url": f"https://photojournal.jpl.nasa.gov/catalog/{pia}",
         "license": _SCHENK_LICENSE, "attribution": _SCHENK_ATTRIB,
         "fidelity": "real", "max_width": 2048, "from_dem": False,
+        "center_lon": 180,
     }
 
 
@@ -158,12 +165,22 @@ _SPC_ATTRIB = "NASA / PSI (R. Gaskell, Cassini SPC)"
 
 
 def _spc(body, spice_id, collection, out, radius_km, strength, detrend="ellipsoid",
-         fidelity="real"):
+         fidelity="real", split=False):
+    """split: the model comes as an equatorial band (to ±55°) plus north and
+    south polar stereographic caps (to ~42°), in data/global/; the fetch
+    mosaics them (fetch.mosaic_dem), the band on top."""
     base = f"https://sbnarchive.psi.edu/pds4/cassini/{collection}"
-    return _dem(body, spice_id, f"{base}/data/{body.lower()}_radius_g.tif", out,
+    name = body.lower()
+    if split:
+        url = f"{base}/data/global/{name}_eqradius_g.tif"
+        extra = {"underlay": [f"{base}/data/global/{name}_npradius_g.tif",
+                              f"{base}/data/global/{name}_spradius_g.tif"]}
+    else:
+        url, extra = f"{base}/data/{name}_radius_g.tif", {}
+    return _dem(body, spice_id, url, out,
                 "Cassini SPC", radius_km, strength, fidelity=fidelity, source=_SPC,
                 source_url=f"{base}/", attribution=_SPC_ATTRIB,
-                center_lon=180, **({"detrend": detrend} if detrend else {}))
+                center_lon=180, **({"detrend": detrend} if detrend else {}), **extra)
 
 
 _CKAN = "https://astrogeology.usgs.gov/ckan/dataset"
@@ -347,19 +364,12 @@ TIER5 = [
 # UNOBTAINABLE) and stay untextured.
 # ---------------------------------------------------------------------------
 TIER4 = [
-    _schenk("Mimas", 601,
-            "4/4f/Map_of_Mimas_colorized_2014-04_PIA18437.jpg",
-            "mimas_2k_color.jpg"),
-    _schenk("Enceladus", 602, "a/aa/Enceladus_Color_Map.jpg",
-            "enceladus_2k_color.jpg"),
-    _schenk("Tethys", 603, "4/40/Tethys_Color_Map.jpg",
-            "tethys_2k_color.jpg"),
-    _schenk("Dione", 604, "1/18/Dione_Color_Map.jpg",
-            "dione_2k_color.jpg"),
-    _schenk("Rhea", 605, "2/21/Rhea_Color_Map.jpg",
-            "rhea_2k_color.jpg"),
-    _schenk("Iapetus", 608, "5/53/Iapetus_Color_Map.jpg",
-            "iapetus_2k_color.jpg"),
+    _schenk("Mimas", 601, "PIA18437", "mimas_2k_color.jpg"),
+    _schenk("Enceladus", 602, "PIA18435", "enceladus_2k_color.jpg"),
+    _schenk("Tethys", 603, "PIA18439", "tethys_2k_color.jpg"),
+    _schenk("Dione", 604, "PIA18434", "dione_2k_color.jpg"),
+    _schenk("Rhea", 605, "PIA18438", "rhea_2k_color.jpg"),
+    _schenk("Iapetus", 608, "PIA18436", "iapetus_2k_color.jpg"),
 
     # Titan: no PD colour surface map exists — keep the grayscale 938 nm mosaic.
     _usgs("Titan", 606,
@@ -406,6 +416,11 @@ TIER6 = [
          radius_km=198.2, strength=1.2),
     _spc("Rhea", 605, _SPC_COLLECTIONS.format("rhea"), "rhea_2k_normal.png",
          radius_km=763.5, strength=1.5),
+    # Split into a band and polar caps, mosaicked on fetch.
+    _spc("Tethys", 603, _SPC_COLLECTIONS.format("tethys"), "tethys_2k_normal.png",
+         radius_km=531.0, strength=1.5, split=True),
+    _spc("Dione", 604, _SPC_COLLECTIONS.format("dione"), "dione_2k_normal.png",
+         radius_km=561.4, strength=1.5, split=True),
     # The SPC models resolve ~0.5 km, far finer than the Moon's 2K map, so
     # they need little exaggeration. Phoebe is irregular: keep its shape in
     # the normals, as with Phobos. (Its fidelity is the row's: the colour map
@@ -453,8 +468,7 @@ HIRES_NOTES = {
 # until the TIER6 hunt; USGS's own Uranian products are a PDF airbrush map
 # (I-1920) and unreleased stereo topography.)
 # No global DEM exists for Ganymede, Europa, Callisto, Triton or Iapetus.
-# Dione and Tethys have SPC models split into an equatorial band and polar
-# files, and Titan's is a 269 MB RADAR archive: not yet wired.
+# Titan's is a 269 MB RADAR archive: not yet wired.
 UNOBTAINABLE = [
     "Thebe", "Adrastea", "Metis", "Nereid", "Nix", "Hydra", "Kerberos", "Styx",
     "Helene", "Telesto", "Calypso", "Methone", "Polydeuces",
