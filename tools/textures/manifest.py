@@ -271,12 +271,19 @@ TIER2 = [
           "callisto_voyager_galileossi_global_mosaic_1024.jpg",
           "callisto_1800x900_color.jpg", "real", "Voyager / Galileo SSI",
           center_lon=180),
-    _usgs("Pluto", 999,
-          f"{_CKAN}/a5f1b7f4-9822-4697-a201-e23ef4bd3e16/resource/"
-          "96be2aa1-f384-4a9f-9458-a8431a0e7956/download/"
-          "pluto_newhorizons_global_mosaic_300m_jul2017_1024.jpg",
-          "pluto_1k_grayscale.jpg", "partial", "New Horizons LORRI/MVIC",
-          center_lon=180),
+    # New Horizons MVIC colour, PIA11707 (replaced the USGS 1K grayscale
+    # LORRI mosaic). Sputnik Planitia is at the centre: centred on 180 (it
+    # matches the USGS mosaic best at a half turn, r = 0.955). Black south of
+    # about 30S, never seen in daylight.
+    {
+        "body": "Pluto", "spice_id": 999, "kind": "color", "out": "pluto_2k_color.jpg",
+        "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia11/pia11707/PIA11707.jpg",
+        "source": "NASA Photojournal — NASA/JHUAPL/SwRI (New Horizons MVIC, PIA11707)",
+        "source_url": "https://photojournal.jpl.nasa.gov/catalog/PIA11707",
+        "license": "Public Domain (NASA)",
+        "attribution": "NASA / JHUAPL / SwRI (New Horizons)",
+        "fidelity": "partial", "max_width": 2048, "from_dem": False, "center_lon": 180,
+    },
 ]
 
 # ---------------------------------------------------------------------------
@@ -292,11 +299,20 @@ TIER3 = [
           "1abf318c-3290-4aa0-932e-a34f32d7f6ad/download/"
           "charon_newhorizons_global_mosaic_300m_jul2017_1024.jpg",
           "charon_1k_color.jpg", "partial", "New Horizons LORRI/MVIC"),
-    _usgs("Triton", 801,
-          f"{_CKAN}/445b4c39-e87a-4e4d-88a8-e48d8e755c5c/resource/"
-          "de0ba9f1-303e-4e5f-a99a-3201fba9a764/download/"
-          "triton_voyager2_clrmosaic_1024.jpg",
-          "triton_1k_color.jpg", "partial", "Voyager 2"),
+    # Schenk's Voyager 2 colour map, PIA18668 (600 m/px original): the same
+    # map as the USGS 1K mosaic it replaced (r = 0.998, lon 0 at the centre),
+    # at 2K. Colours "enhanced to bring out contrast but a close approximation
+    # to Triton's natural colors" (the caption). The north was in darkness at
+    # the 1989 flyby: black above about 20N (61% of the map has data).
+    {
+        "body": "Triton", "spice_id": 801, "kind": "color", "out": "triton_2k_color.jpg",
+        "url": "https://assets.science.nasa.gov/content/dam/science/psd/photojournal/pia/pia18/pia18668/PIA18668.jpg",
+        "source": "NASA Photojournal — NASA/JPL/LPI (Voyager 2, PIA18668)",
+        "source_url": "https://photojournal.jpl.nasa.gov/catalog/PIA18668",
+        "license": "Public Domain (NASA)",
+        "attribution": "NASA / JPL / LPI (P. Schenk, Voyager 2)",
+        "fidelity": "partial", "max_width": 2048, "from_dem": False,
+    },
     # Derived normal map from the New Horizons DEM (154 MB GeoTIFF).
     _dem("Charon", 901,
          f"{_MOSAIC}/Charon_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif",

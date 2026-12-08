@@ -422,12 +422,17 @@ Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_1024x512_color.
 Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_1800x900_color.jpg", fidelity: :real)
 
 # Pluto system (New Horizons, 2015 — encounter hemisphere only).
-Seeds.Tex.usgs(pluto,  "New Horizons LORRI/MVIC", map: "pluto_1k_grayscale.jpg",
-  normal: "pluto_1k_normal.png", fidelity: :partial)
+Seeds.Tex.pia(pluto, "NASA Photojournal — NASA/JHUAPL/SwRI (New Horizons MVIC, PIA11707)",
+  "https://photojournal.jpl.nasa.gov/catalog/PIA11707", "NASA / JHUAPL / SwRI (New Horizons)",
+  map: "pluto_2k_color.jpg", normal: "pluto_1k_normal.png", relief: "NASA / USGS (New Horizons DEM)",
+  resolution: "2048x1024", fidelity: :partial)
 Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
 
-# Triton (Voyager 2, 1989) — "GlobalFill": gaps interpolated from neighbours.
-Seeds.Tex.usgs(triton, "Voyager 2", map: "triton_1k_color.jpg", fidelity: :partial)
+# Triton (Voyager 2, 1989): Schenk's colour map; the north, dark at the
+# flyby, is black.
+Seeds.Tex.pia(triton, "NASA Photojournal — NASA/JPL/LPI (Voyager 2, PIA18668)",
+  "https://photojournal.jpl.nasa.gov/catalog/PIA18668", "NASA / JPL / LPI (P. Schenk, Voyager 2)",
+  map: "triton_2k_color.jpg", resolution: "2048x1024", fidelity: :partial)
 
 # Saturn's mid-size icy moons — NASA public-domain ENHANCED-colour global
 # mosaics (Schenk 2014; exaggerated IR-GRN-UV, not true colour — the moons are

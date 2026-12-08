@@ -18,6 +18,7 @@
       "shot": "pluto-heart",
       "check": [
         "Sputnik Planitia, the smooth, bright western lobe of Pluto's heart (Tombaugh Regio), fills the centre of the disc.",
+        "In colour (New Horizons MVIC): the heart pale cream, Cthulhu dark red-brown; no sharp seam where the map's coverage ends in the south.",
         "That is the hemisphere facing away from Charon (sub-Charon longitude is 0), as on the real Pluto: Charon, if in view, is small and beyond Pluto's limb.",
         "Dark, rugged terrain (Cthulhu) along the left (west) limb, the heart's bright eastern lobe to the right.",
         "Relief from the New Horizons DEM shows on the encounter hemisphere (mountains along the heart's western edge); the poorly imaged south is smooth, not cliffs."
@@ -376,6 +377,26 @@
       "shot": "body-iapetus-leading",
       "check": [
         "Iapetus' leading hemisphere (90°W): the dark Cassini Regio fills the disc, with brighter ice toward the north pole."
+      ]
+    },
+    {
+      "goto": "@Triton"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.faceLon(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-triton",
+      "check": [
+        "Triton's 2K Voyager colour map (Schenk): the pinkish south polar cap toward the bottom, greener-grey 'cantaloupe' terrain above it; the north, dark at the flyby, is black.",
+        "Badge: Partial."
       ]
     }
   ]

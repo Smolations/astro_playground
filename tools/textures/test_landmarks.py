@@ -34,7 +34,7 @@ def box(a, lon0, lon1, lat0, lat1):
 class ColourMaps(unittest.TestCase):
     def test_pluto_heart_is_at_175e(self):
         # Sputnik Planitia (bright nitrogen ice) vs Cthulhu Macula (dark).
-        a = load("pluto_1k_grayscale.jpg")
+        a = load("pluto_2k_color.jpg")
         self.assertGreater(box(a, 165, 190, 5, 35), box(a, 100, 150, -15, 5) + 100)
 
     def test_callisto_valhalla_is_at_56w(self):
