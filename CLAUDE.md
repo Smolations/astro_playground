@@ -349,12 +349,18 @@ closer system view. One metric: a body's on-screen radius in device pixels
   scatters by Lommel-Seeliger, so it stays bright with the Sun low; the unlit
   face glows only with light scattered through the ring, as tau (1 - a). The
   planet's shadow falls on the rings through the eclipse shader, with the
-  planet as the only occluder. The rings' shadow on the planet isn't
-  modelled. The body view lifts its key light 20° above the ring plane
+  planet as the only occluder. The rings' shadow on the planet (#50,
+  `applyRingShadow`) is analytic too: each pixel's ray to the Sun crosses
+  the ring plane at some radius, and the map's alpha there, as an optical
+  depth scaled by `RING_SHADOW_TAU_SCALE` (1/3, near the measured values),
+  dims the Sun by exp(-tau / mu0). With the Sun low the B ring's shadow is
+  black and the C ring and Cassini Division let light through. Both shadows
+  go with the `eclipses` setting, and `dimSunLight` (shader-patch.js) is how
+  they hook the Sun's light. The body view lifts its key light 20° above the ring plane
   (`RING_LIGHT_ELEVATION_DEG`), because its usual light lies in the display
   equator and would leave the rings edge-on to the Sun. `e2e/rings.json`
-  checks the plane against the IAU pole, the Sun's side against SPICE, the
-  shadow and the radial map.
+  checks the plane against the IAU pole, the Sun's side against SPICE, both
+  shadows and the radial map.
 - **Shader patches** go through `three/lib/shader-patch.js`, which chains
   several patches on one material and gives each its own program-cache key
   (three keys on `onBeforeCompile`'s source by default, so one closure patched

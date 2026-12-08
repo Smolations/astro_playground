@@ -1,5 +1,5 @@
 {
-  "about": "Saturn's rings. They lie in Saturn's equator (checked against the IAU pole, not the app's own orientation code); the Sun lights their south face (the 2025 equinox to 2039); the planet's shadow falls across them and goes with the eclipses setting; the unlit face is darker than the lit one; and the radial map is the right way out (the Cassini Division dark between the B and A rings). The body view lights the face it shows. Brightness is r+g+b over a few pixels on the default 1000x800 viewport; thresholds are about half the measured margins.",
+  "about": "Saturn's rings. They lie in Saturn's equator (checked against the IAU pole, not the app's own orientation code); the Sun lights their south face (the 2025 equinox to 2039); the planet's shadow falls across them, and theirs across the planet (a band north of the equator, with the C ring and Cassini Division letting light through), both going with the eclipses setting; the unlit face is darker than the lit one; and the radial map is the right way out (the Cassini Division dark between the B and A rings). The body view lights the face it shows. Brightness is r+g+b over a few pixels on the default 1000x800 viewport; thresholds are about half the measured margins.",
   "steps": [
     { "goto": "@Saturn Barycenter" },
     { "waitFor": "probe.ready('system')", "timeout": 60000 },
@@ -22,6 +22,17 @@
     { "name": "... and than the B ring inside it", "assert": "probe.ringBrightness(lit, 'Saturn', 119900, -120, 1) / probe.ringBrightness(lit, 'Saturn', 110000, -120, 1)", "max": 0.3 },
 
     { "eval": "(window.litB = ring(lit, 105000, 180), litB)" },
+
+    { "log": "The rings' shadow on the planet (#50). With the Sun south of the rings it falls north of the equator. On the noon meridian, latitude φ sees the Sun through the ring plane at about R(cos φ + sin φ cot 8.66°): the C ring's shadow near 4.5°N, the B ring's near 8°N, the Cassini Division's near 10.75°N; 20°N looks past the rings." },
+    { "eval": "window.noon = (() => { const d = __astro.model.sunDirWorld.clone().applyQuaternion(sat.mesh.quaternion.clone().invert()); return Math.atan2(-d.z, d.x) * 180 / Math.PI; })(); noon" },
+    { "eval": "probe.lookAtPoint('Saturn', 6.5, noon, 3)" },
+    { "eval": "(window.band = probe.snapshot(), 1)" },
+    { "eval": "(__astroPrefs.set('eclipses', false), probe.frames(3)).then(() => { window.noBand = probe.snapshot(); __astroPrefs.set('eclipses', true); return 1; })" },
+    { "eval": "window.sat_ = (px, lat, half = 2) => probe.surfaceBrightness(px, 'Saturn', lat, noon, half); 1" },
+    { "name": "the B ring's shadow on the planet is under half the unshadowed brightness", "assert": "sat_(band, 8) / sat_(noBand, 8)", "max": 0.5 },
+    { "name": "20°N, beyond the rings' shadow, is unchanged", "assert": "sat_(band, 20) / sat_(noBand, 20)", "min": 0.97 },
+    { "name": "the C ring's thinner shadow is brighter than the B ring's", "assert": "sat_(band, 4.5) / sat_(band, 8)", "min": 1.4 },
+    { "name": "the Cassini Division's shadow is a brighter stripe than the B ring's", "assert": "sat_(band, 10.75, 1) / sat_(band, 8, 1)", "min": 1.2 },
 
     { "log": "From the unlit (north) side: only scattered light comes through. (ringBrightness projects with the current camera, so the lit reference was read above.)" },
     { "eval": "probe.lookOffSun('Saturn', -40, 4)" },

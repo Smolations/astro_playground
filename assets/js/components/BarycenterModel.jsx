@@ -13,7 +13,7 @@ import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/li
 import applyBodyLighting, { NO_LIGHTS } from '../three/lib/body-lighting';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
-import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
+import Rings, { applyRingShadow, loadRingTexture, ringsFor } from '../three/lib/rings';
 import CentralSun, { sunMaterial } from '../three/lib/central-sun';
 import { fitNearPlane, minSizeScale } from '../three/lib/min-size';
 import {
@@ -538,6 +538,8 @@ export default class BarycenterModel extends React.Component {
           })
         : null;
       if (rings) rings.mesh.quaternion.copy(tiltQuat);
+      // ...and they shade the planet (needs the real Sun).
+      if (rings && this.sunMode) applyRingShadow(material, rings.shadowUniforms);
 
       scene.add(mesh);
       if (clouds) scene.add(clouds.mesh);
@@ -682,7 +684,11 @@ export default class BarycenterModel extends React.Component {
       e.occluders = pickOccluders(e.mesh.position, e.worldRadius, others, sunPos, sunRadius);
       updateEclipseUniforms(e.eclipse, { sunPos, sunRadius, occluders: e.occluders, camera });
       // The planet shadows its own rings.
-      if (e.rings) e.rings.updateShadow({ sunPos, sunRadius, planet: bodies.find((b) => b.entry === e), camera });
+      if (e.rings) {
+        e.rings.updateShadow({ sunPos, sunRadius, planet: bodies.find((b) => b.entry === e), camera });
+        // ...and the rings shade the planet.
+        e.rings.updatePlanetShadow(camera);
+      }
     });
   }
 

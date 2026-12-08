@@ -19,12 +19,24 @@
 // gets through), so from the unlit side the B ring darkens and the C ring and
 // Cassini Division stand out, as in Cassini's unlit-side images. The planet's shadow falls across the rings
 // through the eclipse shader (eclipses.js), with the planet as the occluder.
-// The rings' shadow on the planet is not modelled.
+//
+// The rings' shadow on the planet (applyRingShadow, #50): per pixel, the ray
+// toward the Sun meets the ring plane at some radius; between the ring's
+// edges it passes through the ring at that radius, and the profile's alpha is
+// its coverage there. That gives a normal optical depth (scaled by
+// RING_SHADOW_TAU_SCALE), and with the Sun at elevation mu0 the slant path
+// lets exp(-tau / mu0) through. With the Sun low the B ring's shadow is
+// black, the A ring's nearly so, and the C ring and Cassini Division let
+// about 40% through: a grey edge and a stripe. The shadow falls on the hemisphere facing away
+// from the lit side of the rings (with the Sun south of them, the north).
+// Analytic, like the eclipses, so it's exact at any scale; it goes with the
+// eclipses setting.
 
 import * as THREE from 'three';
 
+import { get as getPref } from '../../lib/preferences';
 import { applyEclipses, updateEclipseUniforms } from './eclipses';
-import addShaderPatch from './shader-patch';
+import addShaderPatch, { declareUniforms, dimSunLight } from './shader-patch';
 
 // By NAIF id: the radii (km) of the ring map's inner and outer edges.
 export const RINGS = {
@@ -40,6 +52,14 @@ export const RING_BRIGHTNESS_GAIN = 2.7;
 export const RING_TRANSMISSION = 0.6;
 // Share of the ambient fill the unlit face keeps.
 export const RING_UNLIT_AMBIENT = 0.1;
+
+// The map's alpha is a visual opacity, not an optical depth: read as one
+// (tau = -ln(1 - a)) it makes the thin rings about three times too thick.
+// A third of it lands near the measured normal optical depths: C ring 0.12
+// (real about 0.1), Cassini Division 0.13 (0.1 to 0.15), A ring 0.46 (0.4 to
+// 0.6); the B ring comes out at 0.9 against 1 to 5, but its shadow is black
+// either way with the Sun this low.
+export const RING_SHADOW_TAU_SCALE = 1 / 3;
 
 export const ringsFor = (naifId, texture) =>
   texture && texture.rings && RINGS[Number(naifId)] ? RINGS[Number(naifId)] : null;
@@ -111,6 +131,39 @@ export function applyRingScattering(material, transmission = RING_TRANSMISSION) 
   });
 }
 
+// The ring's shadow, for the planet's material: uniforms shared with the Rings
+// that cast it, filled each frame by Rings.updatePlanetShadow.
+export function applyRingShadow(material, uniforms) {
+  addShaderPatch(material, 'ring-shadow', (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    declareUniforms(
+      shader,
+      `uniform sampler2D uRingMap;
+uniform vec3 uRingCenter;
+uniform vec3 uRingNormal;
+uniform float uRingInner;
+uniform float uRingOuter;
+uniform float uRingOn;
+float ringShadowAt( vec3 p, vec3 l ) {
+  if ( uRingOn < 0.5 ) return 1.0;
+  float ln = dot( l, uRingNormal );
+  if ( abs( ln ) < 1e-4 ) return 1.0;
+  float t = dot( uRingCenter - p, uRingNormal ) / ln;
+  if ( t <= 0.0 ) return 1.0;
+  float r = length( p + t * l - uRingCenter );
+  if ( r < uRingInner || r > uRingOuter ) return 1.0;
+  float a = texture2D( uRingMap, vec2( ( r - uRingInner ) / ( uRingOuter - uRingInner ), 0.5 ) ).a;
+  return pow( clamp( 1.0 - a, 0.0, 1.0 ), ${RING_SHADOW_TAU_SCALE.toFixed(6)} / max( abs( ln ), 0.02 ) );
+}`
+    );
+    dimSunLight(shader, 'directLight.color *= ringShadowAt( geometryPosition, directLight.direction );');
+  });
+}
+
+const _c = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+
 export default class Rings {
   // map       from loadRingTexture
   // spec      RINGS entry
@@ -134,6 +187,29 @@ export default class Rings {
     this.outerWorld = spec.outerKm * kmToWorld;
     this.mesh = new THREE.Mesh(ringGeometry(this.innerWorld, this.outerWorld), this.material);
     this.mesh.name = 'rings';
+    // For the planet's material (applyRingShadow).
+    this.shadowUniforms = {
+      uRingMap: { value: map },
+      uRingCenter: { value: new THREE.Vector3() },
+      uRingNormal: { value: new THREE.Vector3(0, 1, 0) },
+      uRingInner: { value: this.innerWorld },
+      uRingOuter: { value: this.outerWorld },
+      uRingOn: { value: 1 },
+    };
+  }
+
+  // Per frame, with the final camera: where the rings are, in view space, for
+  // their shadow on the planet. World transforms, so it works as a child of
+  // the body view's group and when drawn above true size (min-size.js).
+  updatePlanetShadow(camera) {
+    const u = this.shadowUniforms;
+    this.mesh.updateWorldMatrix(true, false);
+    this.mesh.matrixWorld.decompose(_c, _q, _s);
+    u.uRingNormal.value.set(0, 1, 0).applyQuaternion(_q).transformDirection(camera.matrixWorldInverse);
+    u.uRingCenter.value.copy(_c).applyMatrix4(camera.matrixWorldInverse);
+    u.uRingInner.value = this.innerWorld * _s.x;
+    u.uRingOuter.value = this.outerWorld * _s.x;
+    u.uRingOn.value = getPref('eclipses') ? 1 : 0;
   }
 
   // Per frame: the planet ({ pos, radius }, world) shadows the rings. sunPos

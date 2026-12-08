@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 
-import addShaderPatch, { declareUniforms } from './shader-patch';
+import addShaderPatch, { declareUniforms, dimSunLight } from './shader-patch';
 import { get as getPref } from '../../lib/preferences';
 
 export const MAX_OCCLUDERS = 4;
@@ -158,9 +158,6 @@ const VISIBILITY_GLSL = `
   vec3 eclipseLight = vec3( eclipseVis ) + uEclGlow * ( 1.0 - eclipseAtmVis );
 `;
 
-const DIR_LIGHT_LINE = 'getDirectionalLightInfo( directionalLight, directLight );';
-const POINT_LIGHT_LINE = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
-
 // Patch `material` to be shadowed by the occluders in `uniforms` (share one
 // set between a body and its cloud layer). Only the Sun's light is dimmed: the
 // directional light in a planet's system, the point light at the centre of the
@@ -178,17 +175,11 @@ uniform int uEclCount;
 uniform vec3 uEclGlow;
 ${COVERED_GLSL}`
     );
-    const lightsBegin = THREE.ShaderChunk.lights_fragment_begin;
-    if (!lightsBegin.includes(DIR_LIGHT_LINE) || !lightsBegin.includes(POINT_LIGHT_LINE)) {
-      throw new Error('eclipses: three.js lighting chunk changed');
-    }
-    const dim = (line) => `${line}\n\t\tdirectLight.color *= eclipseLight;`;
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <emissivemap_fragment>', `${VISIBILITY_GLSL}\n#include <emissivemap_fragment>`)
-      .replace(
-        '#include <lights_fragment_begin>',
-        lightsBegin.replace(DIR_LIGHT_LINE, dim(DIR_LIGHT_LINE)).replace(POINT_LIGHT_LINE, dim(POINT_LIGHT_LINE))
-      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `${VISIBILITY_GLSL}\n#include <emissivemap_fragment>`
+    );
+    dimSunLight(shader, 'directLight.color *= eclipseLight;');
   });
 }
 
