@@ -26,7 +26,8 @@
     { "wait": 300 },
     { "name": "Compressed, k = 0.5: (1/r²)^0.5 = 1/r",
       "assert": "probe.light().sun / base.sun * probe.light().au", "approx": 1, "tol": 0.002 },
-    { "name": "k is saved", "assert": "localStorage.getItem('astro.sunCompression')", "equals": "0.5" },
+    { "name": "k is saved to the server",
+      "assert": "__astroPrefs.flush().then(() => fetch('/api/preferences')).then(r => r.json()).then(j => j.saved.sun_compression)", "equals": 0.5 },
 
     { "goto": "@Earth" },
     { "waitFor": "probe.ready('body')", "timeout": 60000 },

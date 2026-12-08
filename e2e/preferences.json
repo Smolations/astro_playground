@@ -1,0 +1,80 @@
+{
+  "about": "Saved settings (#30): the Settings dialog applies changes live to the scene and the other controls, saves them to the server (not just this browser), and covers export, reset, import (all-or-nothing) and migrating the two pre-#30 localStorage keys. The driver resets settings before each spec and restores yours after.",
+  "steps": [
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "name": "starts from the defaults file", "assert": "[__astroPrefs.get('time_scale'), __astroPrefs.get('moonlight_gain')]", "equals": [1, 0.18] },
+
+    { "click": "#settings_button" },
+    { "waitFor": "document.querySelector('#settings_dialog')", "timeout": 5000 },
+    { "name": "the dialog has a field for every setting",
+      "assert": "document.querySelectorAll('#settings_dialog .settings_field').length === Object.keys(__astroPrefs.getSchema()).length && document.querySelectorAll('#settings_dialog .settings_field').length > 0" },
+    { "name": "settings are listed in the defaults file's order",
+      "assert": "[...document.querySelectorAll('#settings_dialog .settings_field input')].map(i => i.id.replace('pref_', '')).join() === Object.keys(__astroPrefs.getSchema()).join()" },
+    { "shot": "settings-dialog" },
+
+    { "slider": ["#pref_time_scale", 3] },
+    { "slider": ["#pref_sun_compression", 0.6] },
+    { "slider": ["#pref_moonlight_gain", 0.5] },
+    { "wait": 300 },
+    { "name": "time scale: the top slider follows the dialog", "assert": "document.querySelector('#time_scale_range').value", "equals": "3" },
+    { "name": "k: the scene uses the new value", "assert": "__astro.model.sunlight.compression", "equals": 0.6 },
+    { "name": "k: the lil-gui slider follows the dialog",
+      "assert": "Number([...document.querySelectorAll('.lil-gui .controller')].find(c => c.querySelector('.name').textContent === 'Compression k').querySelector('input').value)", "equals": 0.6 },
+    { "name": "moonlight: the shader uses the new gain",
+      "assert": "__astro.model.litBodies.find(e => e.reflected && e.reflected.gainKey === 'moonlight_gain').reflectedGain", "equals": 0.5 },
+    { "name": "saved to the server",
+      "assert": "__astroPrefs.flush().then(() => fetch('/api/preferences')).then(r => r.json()).then(j => [j.saved.time_scale, j.saved.sun_compression, j.saved.moonlight_gain])",
+      "equals": [3, 0.6, 0.5] },
+
+    { "log": "A reload with an empty localStorage must get the values from the server." },
+    { "eval": "localStorage.clear()" },
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system') && __astroPrefs.get('time_scale') === 3", "timeout": 60000 },
+    { "name": "server copy restores the time scale", "assert": "document.querySelector('#time_scale_range').value", "equals": "3" },
+    { "name": "server copy restores k", "assert": "__astro.model.sunlight.compression", "equals": 0.6 },
+
+    { "click": "#settings_button" },
+    { "waitFor": "document.querySelector('#settings_dialog')", "timeout": 5000 },
+    { "download": "#settings_export" },
+    { "name": "export holds the saved values",
+      "assert": "(d => [d.app, d.values.time_scale, d.values.moonlight_gain])(JSON.parse(__lastDownload))", "equals": ["astro_playground", 3, 0.5] },
+
+    { "click": "#settings_reset" },
+    { "waitFor": "document.querySelector('#settings_status')", "timeout": 5000 },
+    { "name": "reset: back to the defaults", "assert": "[__astroPrefs.get('time_scale'), __astroPrefs.get('sun_compression'), __astroPrefs.get('moonlight_gain')]", "equals": [1, 0.25, 0.18] },
+    { "name": "reset: the top slider follows", "assert": "document.querySelector('#time_scale_range').value", "equals": "1" },
+    { "name": "reset: nothing saved on the server",
+      "assert": "fetch('/api/preferences').then(r => r.json()).then(j => j.saved)", "equals": {} },
+
+    { "upload": ["#settings_import_file", { "name": "good.json", "json": { "values": { "time_scale": 2.5, "earthshine_gain": 0.3 } } }] },
+    { "waitFor": "__astroPrefs.get('time_scale') === 2.5", "timeout": 5000 },
+    { "name": "import: applied and saved",
+      "assert": "fetch('/api/preferences').then(r => r.json()).then(j => [j.saved.time_scale, j.saved.earthshine_gain])", "equals": [2.5, 0.3] },
+
+    { "upload": ["#settings_import_file", { "name": "bad.json", "json": { "values": { "time_scale": 99, "moonlight_gain": 0.4 } } }] },
+    { "waitFor": "document.querySelector('#settings_status.negative')", "timeout": 5000 },
+    { "name": "bad import: the error names the setting and its range",
+      "assert": "document.querySelector('#settings_status').textContent", "equals": "time_scale must be between 0.1 and 10" },
+    { "name": "bad import: nothing applied (all or nothing)",
+      "assert": "[__astroPrefs.get('time_scale'), __astroPrefs.get('moonlight_gain')]", "equals": [2.5, 0.18] },
+
+    { "click": "#settings_close" },
+    { "wait": 500 },
+    { "name": "Close closes the dialog", "assert": "!document.querySelector('#settings_dialog')" },
+
+    { "log": "Legacy keys: carried over when the server has nothing saved, then removed." },
+    { "eval": "fetch('/api/preferences', { method: 'DELETE' }).then(() => { localStorage.clear(); localStorage.setItem('astro.timeScale', '4'); localStorage.setItem('astro.sunCompression', '0.4'); })" },
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system') && __astroPrefs.get('time_scale') === 4", "timeout": 60000 },
+    { "name": "legacy: both values saved to the server",
+      "assert": "__astroPrefs.flush().then(() => fetch('/api/preferences')).then(r => r.json()).then(j => [j.saved.time_scale, j.saved.sun_compression])", "equals": [4, 0.4] },
+    { "name": "legacy: old keys removed", "assert": "[localStorage.getItem('astro.timeScale'), localStorage.getItem('astro.sunCompression')]", "equals": [null, null] },
+
+    { "log": "A saved server value wins over a stale legacy key." },
+    { "eval": "fetch('/api/preferences', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: { time_scale: 2 } }) }).then(() => { localStorage.clear(); localStorage.setItem('astro.timeScale', '7'); })" },
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system') && localStorage.getItem('astro.timeScale') === null", "timeout": 60000 },
+    { "name": "legacy: the server value is kept", "assert": "__astroPrefs.get('time_scale')", "equals": 2 }
+  ]
+}

@@ -10,6 +10,11 @@
 // gets a fresh browser context (clean localStorage) and page, with
 // page-helpers.js injected as `window.probe`.
 //
+// Saved settings (/api/preferences, #30) live in the dev database, which the
+// driver shares with whoever is using the app. So the driver snapshots them
+// first, starts every spec from the defaults, and puts the snapshot back at the
+// end, even if a spec fails or the driver crashes.
+//
 // Steps (executed in order; one action key per step):
 //   { "goto":  "/barycenters/4" }             navigate (waits for DOM); "@Earth" or
 //                                              "@Jupiter Barycenter" resolves a home-page link by name
@@ -26,6 +31,11 @@
 //   { "follow":"Luna" }                        set any <select> offering this value
 //   { "toggle":"Show markers" }                toggle a lil-gui checkbox by label
 //   { "slider":["#time_scale_range", 5] }      set a range/number input (React-safe)
+//   { "click": "#settings_button" }            real click on a CSS selector
+//   { "upload":["#file_input", {"name":"a.json","json":{...}}] }
+//                                              give a file input a file (JSON content)
+//   { "download": "#settings_export" }         click; the downloaded text is put in
+//                                              `window.__lastDownload` for asserts
 //   { "drag":  [x1,y1,x2,y2,steps?] }          real mouse drag (orbits the camera)
 //   { "wheel": [x,y,deltaY] }                  mouse wheel (negative zooms in)
 //   { "eval":  "document.title" }              evaluate (awaits promises), log result
@@ -246,6 +256,21 @@ async function runSteps(page, spec, steps, ctx) {
     } else if (step.slider != null) {
       const [s, v] = step.slider;
       console.log('slider', s, v, '->', await setSlider(page, s, v));
+    } else if (step.click != null) {
+      await page.click(step.click, { timeout: step.timeout || 5000 });
+      console.log('click', step.click);
+    } else if (step.upload != null) {
+      const [sel, file] = step.upload;
+      const buffer = Buffer.from(file.json !== undefined ? JSON.stringify(file.json) : file.text || '');
+      await page.setInputFiles(sel, { name: file.name || 'upload.json', mimeType: 'application/json', buffer });
+      console.log('upload', sel, file.name || 'upload.json');
+    } else if (step.download != null) {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click(step.download)]);
+      const file = path.join(OUT, download.suggestedFilename());
+      await download.saveAs(file);
+      const text = fs.readFileSync(file, 'utf8');
+      await page.evaluate((t) => (window.__lastDownload = t), text);
+      console.log('download', step.download, '->', download.suggestedFilename());
     } else if (step.drag != null) {
       const [x1, y1, x2, y2, n = 20] = step.drag;
       await page.mouse.move(x1, y1);
@@ -329,19 +354,44 @@ async function runSpec(browser, spec) {
   });
 
   console.log(`=== ${spec.name}`);
+  await prefs('DELETE');
   try {
     await runSteps(page, spec, spec.steps, ctx);
   } catch (e) {
     if (!(e instanceof Abort)) throw e;
   }
+  // Send any debounced save now, so it can't land after the next spec's reset.
+  await page.evaluate(() => window.__astroPrefs && window.__astroPrefs.flush()).catch(() => {});
   await context.close();
+}
+
+// --- saved settings: snapshot, reset per spec, restore ---
+
+async function prefs(method, values) {
+  const res = await fetch(BASE_URL + '/api/preferences', {
+    method,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: values && JSON.stringify({ values }),
+  });
+  if (!res.ok) throw new Error(`${method} /api/preferences: HTTP ${res.status}`);
+  return res.json();
+}
+
+async function restorePrefs(saved) {
+  await prefs('DELETE');
+  if (Object.keys(saved).length) await prefs('PUT', saved);
 }
 
 (async () => {
   const specs = readSpecs('/specs');
+  const { saved } = await prefs('GET');
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--no-sandbox'] });
-  for (const spec of specs) await runSpec(browser, spec);
-  await browser.close();
+  try {
+    for (const spec of specs) await runSpec(browser, spec);
+  } finally {
+    await browser.close().catch(() => {});
+    await restorePrefs(saved);
+  }
 
   if (results.shots.some((s) => s.check.length)) {
     contactSheet(results.shots, OUT);

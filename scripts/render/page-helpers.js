@@ -298,7 +298,7 @@
         expectedPhase,
         phaseAngleDeg: alpha * DEG,
         dirErrorDeg: sceneDir.angleTo(b.clone().negate()) * DEG,
-        strength: e.reflected.gain * e.reflectedPhase * h().model.sunFactor,
+        strength: e.reflectedGain * e.reflectedPhase * h().model.sunFactor,
       };
     },
 

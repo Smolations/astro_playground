@@ -5,6 +5,7 @@ import ThreeModel from './ThreeModel';
 import Orbit from '../three/models/orbit';
 import Locator from '../three/lib/marker';
 import util from '../three/util';
+import { get as getPref } from '../lib/preferences';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 import simSettings, { setBaseEtPerWallSecond } from '../three/lib/sim-settings';
 import { exposeForTests } from '../three/lib/test-hook';
@@ -123,10 +124,12 @@ const NIGHT_AMBIENT_SCALE = 0.03;
 // also why the light is gated to the target's night side: in daylight the
 // exaggeration would show; at night it reads as moonlight. Earth is far
 // brighter seen from the Moon (13× the area, higher albedo) than the Moon is
-// from Earth, hence the larger earthshine gain. Keyed by NAIF id.
+// from Earth, hence the larger earthshine gain. Keyed by NAIF id. The gains
+// are user settings (#30), read each frame from the preference named by
+// `gainKey`; the defaults live in priv/preferences.defaults.json.
 const REFLECTED_LIGHT = [
-  { target: 399, source: 301, gain: 0.18, color: 0xd6dcff }, // moonlight on Earth
-  { target: 301, source: 399, gain: 0.16, color: 0xc4d4ff }, // earthshine on the Moon (Earth's blue)
+  { target: 399, source: 301, gainKey: 'moonlight_gain', color: 0xd6dcff }, // moonlight on Earth
+  { target: 301, source: 399, gainKey: 'earthshine_gain', color: 0xc4d4ff }, // earthshine on the Moon (Earth's blue)
 ];
 
 // Light reflected by a diffuse (Lambert) sphere toward an observer at phase
@@ -627,7 +630,8 @@ export default class BarycenterModel extends React.Component {
     const toTarget = e.mesh.position.clone().sub(srcPos);
     const phase = lambertPhase(toSun.angleTo(toTarget));
     e.reflectedPhase = phase;
-    e.lighting.uReflColor.value.set(e.reflected.color).multiplyScalar(e.reflected.gain * phase * this.sunFactor);
+    e.reflectedGain = getPref(e.reflected.gainKey);
+    e.lighting.uReflColor.value.set(e.reflected.color).multiplyScalar(e.reflectedGain * phase * this.sunFactor);
     _reflView.copy(toTarget).negate().normalize().transformDirection(camera.matrixWorldInverse);
     e.lighting.uReflDirView.value.copy(_reflView);
   }

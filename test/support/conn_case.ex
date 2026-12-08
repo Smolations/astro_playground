@@ -50,9 +50,12 @@ defmodule AstroPlaygroundWeb.ConnCase do
   end
 
   @doc "POST a JSON body to `path` (sets the content type)."
-  def post_json(conn, path, body) do
+  def post_json(conn, path, body), do: send_json(conn, :post, path, body)
+
+  @doc "Send a request with a JSON body (POST, PUT, PATCH...)."
+  def send_json(conn, method, path, body) do
     conn
     |> Plug.Conn.put_req_header("content-type", "application/json")
-    |> Phoenix.ConnTest.dispatch(AstroPlaygroundWeb.Endpoint, :post, path, Jason.encode!(body))
+    |> Phoenix.ConnTest.dispatch(AstroPlaygroundWeb.Endpoint, method, path, Jason.encode!(body))
   end
 end

@@ -72,6 +72,9 @@ of `shot.js`.
 | `{"toggle":"Show markers"}` | toggle a lil-gui **checkbox** by label |
 | `{"follow":"Luna"}` | set any `<select>` offering this value |
 | `{"slider":["#time_scale_range",5]}` | set a range/number input (React-safe) |
+| `{"click":"#settings_button"}` | real click on a CSS selector |
+| `{"upload":["#settings_import_file",{"name":"a.json","json":{...}}]}` | give a file input a JSON file |
+| `{"download":"#settings_export"}` | click and capture the download; its text lands in `window.__lastDownload` |
 | `{"drag":[500,400,800,400]}` | real mouse drag `[x1,y1,x2,y2,steps?]`, which orbits the camera |
 | `{"wheel":[500,400,-5000]}` | mouse wheel at a point `[x,y,deltaY]`. Negative zooms in; a big value stops at the focused body's zoom cap. |
 | `{"eval":"probe.light()"}` | evaluate (promises are awaited) and log the value |
