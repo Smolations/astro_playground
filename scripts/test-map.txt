@@ -48,6 +48,7 @@ assets/js/three/lib/sunlight.js           e2e review:system,body
 assets/js/three/models/orbit.js           e2e review:system
 assets/js/three/models/spheroid.js        e2e review:body
 assets/js/three/lib/rings.js              e2e:smoke,rings,eclipses review:maps
+assets/js/three/lib/orbit-stream.js       e2e review:system
 assets/js/three/*                         e2e review:system,body,daynight
 assets/js/components/BarycenterModel.jsx  e2e review:system,daynight
 assets/js/components/SpheroidModel.jsx    e2e review:body

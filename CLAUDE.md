@@ -74,10 +74,18 @@ Real orbits **precess** (they don't close). We don't force loops — we stream:
   to avoid polygonal orbits, renders a **rolling trail** with a fading tail (a clock jump such as **Now** is backfilled from the buffer, so it never draws a straight chord), and
   can draw an opt-in **best-fit ellipse guide** (mu-free least-squares fit —
   shows the real path departing the ideal ellipse = perturbations visualized).
-- **`assets/js/components/BarycenterModel.jsx`** is the animated system view. It
-  streams contiguous windows (`POST /api/trajectory`, `close:false`) and swaps
-  seamlessly (no teleport). Loads each body independently in try/catch so a body
-  with missing data is skipped, not fatal.
+- **`assets/js/components/BarycenterModel.jsx`** is the animated system view.
+  Each body streams its own contiguous windows (`POST /api/trajectory`,
+  `close:false`, `clamp:true`) through an `OrbitStream`
+  (`three/lib/orbit-stream.js`, #4) and swaps seamlessly (no teleport). A
+  window is sized to the body's osculating period (vis-viva from one state and
+  the system's dominant mass): the first reaches **one period into the past**,
+  so a trail is a whole orbit at load (Neptune's 165 years), and the API's
+  `clamp` trims that to the kernels' coverage (Pluto's reaches 1800). Forward
+  windows are at least a period, 40 days, and 30 wall-seconds at the current
+  speed; a window far too coarse for the speed (after a fast spell) reloads.
+  The clock is held to the shortest buffer. Loads each body independently in
+  try/catch so a body with missing data is skipped, not fatal.
 - Speed is a **global** constant `ET_PER_WALL_SECOND` (not per-system), times the global `time_scale`
   setting (a **log** slider, 0.1×–10,000×: 1× is a lunar month a minute, the
   top end about 12 years a second, for the outer planets).
@@ -85,8 +93,8 @@ Real orbits **precess** (they don't close). We don't force loops — we stream:
   refinement (a fixed-threshold version failed for fast moons; a fallback-to-
   whole-buffer version made trails solid rings).
 
-**Sampling caveat:** fast inner moons alias with coarse time steps. Current
-window is dense (`WINDOW_DAYS=40`, `SAMPLES=1000` ≈ 0.04 day/step) + Catmull-Rom.
+**Sampling caveat:** fast inner moons alias with coarse time steps. A moon's
+window is dense (40 days over `SAMPLES=1000` ≈ 0.04 day/step) + Catmull-Rom.
 
 ### Axial tilt & spin (issue #1)
 
@@ -231,7 +239,8 @@ just the system view zoomed in. All in `BarycenterModel`:
 `/objects/:id/size_and_shape` (radii + mu; `radii_measured:false` +
 nominal-placeholder fallback when RADII missing; `mu:0` when GM missing),
 `/objects/:id/orientation`, `/objects/:id/orbiting`, `/objects/:id/textures`,
-`POST /trajectory`, `POST /get_state`, `/identify_code/:code`,
+`POST /trajectory` (`clamp:true` trims the window to the kernels' coverage
+instead of a 422, and says so in `clamped`), `POST /get_state`, `/identify_code/:code`,
 `/identify_name/:name`, `GET /home_manifest` (serves the precomputed
 `priv/render_manifest.json` — no per-request SPICE work),
 `GET|PUT|DELETE /preferences` (saved settings; see below).

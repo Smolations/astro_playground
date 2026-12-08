@@ -61,9 +61,10 @@ defmodule AstroPlayground.Spicey do
   Samples the trajectory of `target` relative to `observer` (a barycenter, for
   physically correct orbits) over [start, stop]. Returns `{:ok, map}`,
   `{:error, :spice_error, map}` (e.g. no ephemeris coverage), or
-  `{:error, :failed, exit_status}`.
+  `{:error, :failed, exit_status}`. `clamp` trims the window to the loaded
+  kernels' coverage instead of failing (the response's `clamped` says so).
   """
-  def trajectory(observer, target, start, stop, steps \\ 200, frame \\ "J2000", close \\ false) do
+  def trajectory(observer, target, start, stop, steps \\ 200, frame \\ "J2000", close \\ false, clamp \\ false) do
     args = [
       to_string(observer),
       to_string(target),
@@ -75,7 +76,8 @@ defmodule AstroPlayground.Spicey do
       frame
     ]
 
-    run_json("trajectory.py", if(close, do: args ++ ["--close"], else: args))
+    flags = if(close, do: ["--close"], else: []) ++ if(clamp, do: ["--clamp"], else: [])
+    run_json("trajectory.py", args ++ flags)
   end
 
   def code_from_name(name) do
