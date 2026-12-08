@@ -236,8 +236,16 @@ essentially unresolved).
 - **Normal source:** none (gas giant).
 - **Caveat:** worth knowing that NASA's own 3D-resources Saturn map is explicitly
   labelled *"Fictional"*. The USGS Voyager 1 airbrush mosaic is real but old and
-  low resolution. Saturn's rings are a separate rendering problem entirely and
-  are not currently modelled.
+  low resolution.
+- **Rings:** Solar System Scope's 2K ring profile (`saturn_rings_2k.png`,
+  CC BY 4.0, `synthetic`: an artist's radial colour and transparency strip,
+  kept byte for byte). Its radial scale was calibrated against the real ring
+  edges: the C ring's inner edge, the B ring's inner edge, both sides of the
+  Cassini Division and the A ring's outer edge fit 33.96 km per pixel, so the
+  strip spans 71,440 to 140,990 km. The fit puts the Encke Gap within 7 px of
+  the dip in the strip. The rings sit in Saturn's true equator, and the
+  planet's shadow falls across them; the rings' shadow on the planet isn't
+  modelled. See `three/lib/rings.js` for the lighting.
 
 **Saturn's 14 named moons are now tracked** (ephemeris only, via `sat427.bsp`):
 the 9 majors — Mimas `601`, Enceladus `602`, Tethys `603`, Dione `604`, Rhea
@@ -266,8 +274,7 @@ should. Dione and Tethys have SPC models too, split into an equatorial band
 and polar files: not wired yet. Titan's RADAR topography (269 MB, mostly
 interpolated) isn't either. The ring/inner
 shepherds (Janus, Epimetheus, Atlas, Prometheus, Pandora, Pan, …) are not in
-`sat427` and stay untracked. Saturn's rings remain a separate, unmodelled
-rendering problem.
+`sat427` and stay untracked.
 
 ---
 
@@ -433,9 +440,9 @@ returns and its maps prove better than the USGS equivalents.
 
 ## Known gaps, in priority order
 
-1. **Saturn's rings** — not modelled. Solar System Scope publishes a CC BY 4.0
-   radial colour/transparency profile (`2k_saturn_ring_alpha.png`); it needs
-   ring geometry and shadows.
+1. **The rings' shadow on Saturn**: the rings are drawn and shadowed by the
+   planet, but don't yet shadow it. Uranus' and Neptune's faint rings aren't
+   drawn.
 2. **Dione and Tethys relief** — Cassini SPC models exist, split into an
    equatorial band and polar files.
 3. **Colour for Pluto and Triton** — NASA PD global colour maps exist (PIA11707

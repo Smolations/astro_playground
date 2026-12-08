@@ -248,6 +248,58 @@
         "Mimas' craters (relief from the Cassini SPC shape model) shade with the key light, sharpest toward the terminator; Herschel, if on this side, is a deep bowl with a central peak.",
         "No large-scale banding or a lopsided terminator: the moon's triaxial bulge was subtracted, so only terrain shows."
       ]
+    },
+    {
+      "goto": "@Saturn Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-12-08T00:00:00')"
+    },
+    {
+      "eval": "probe.lookOffSun('Saturn', 100, 5)"
+    },
+    {
+      "shot": "saturn-rings-lit",
+      "check": [
+        "Saturn's rings from their sunlit (south) face, the Sun 8.7° below the ring plane: the bright B ring, the dark Cassini Division, the A ring with the thin Encke Gap near its edge, and the faint, translucent C ring inside.",
+        "The planet's shadow crosses the rings behind the planet, with a soft penumbral edge, and the rings stay in Saturn's equator.",
+        "The rings don't light or dim the planet itself; the rings' shadow on the planet isn't modelled."
+      ]
+    },
+    {
+      "eval": "probe.lookOffSun('Saturn', -40, 4)"
+    },
+    {
+      "shot": "saturn-rings-unlit",
+      "check": [
+        "From the north (unlit) face the rings are dim: only sunlight scattered through them. The dense B ring is darkest relative to its sunlit look; the thinner C ring and the A ring hold up better.",
+        "Where the rings pass in front of the planet they darken it like a translucent band, most where the B ring is."
+      ]
+    },
+    {
+      "goto": "@Saturn"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-saturn-rings",
+      "check": [
+        "Body view: the whole ring system is framed, lit on the face in view (the key light is 20° above the ring plane), with the planet's shadow falling across the rings behind it.",
+        "Ring brightness close to the planet's: the B ring about as bright as the disc, the Cassini Division a clear dark line.",
+        "Badge: Synthetic (the ring map is Solar System Scope's, calibrated to the real ring radii)."
+      ]
     }
   ]
 }

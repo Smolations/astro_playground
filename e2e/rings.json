@@ -1,0 +1,38 @@
+{
+  "about": "Saturn's rings. They lie in Saturn's equator (checked against the IAU pole, not the app's own orientation code); the Sun lights their south face (the 2025 equinox to 2039); the planet's shadow falls across them and goes with the eclipses setting; the unlit face is darker than the lit one; and the radial map is the right way out (the Cassini Division dark between the B and A rings). The body view lights the face it shows. Brightness is r+g+b over a few pixels on the default 1000x800 viewport; thresholds are about half the measured margins.",
+  "steps": [
+    { "goto": "@Saturn Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "eval": "probe.pin('2026-12-08T00:00:00')" },
+    { "eval": "window.sat = __astro.model.orbits.find((o) => o.body.name === 'Saturn'); window.ringPole = new __astro.THREE.Vector3(0, 1, 0).applyQuaternion(sat.rings.mesh.quaternion); 1" },
+
+    { "log": "IAU pole of Saturn: RA 40.589°, Dec 83.537° (J2000 equatorial), turned to the ecliptic (obliquity 23.4393°)." },
+    { "eval": "window.iauPole = (() => { const r = Math.PI / 180, ra = 40.589 * r, dec = 83.537 * r, e = 23.4393 * r; const x = Math.cos(dec) * Math.cos(ra), y = Math.cos(dec) * Math.sin(ra), z = Math.sin(dec); return new __astro.THREE.Vector3(x, y * Math.cos(e) + z * Math.sin(e), -y * Math.sin(e) + z * Math.cos(e)); })(); 1" },
+    { "name": "the rings lie in Saturn's equator (normal within 0.5° of the IAU pole)", "assert": "ringPole.angleTo(iauPole) * 180 / Math.PI", "max": 0.5 },
+    { "name": "the Sun is 8.66° south of the ring plane (SPICE; the south face is lit from the 2025 equinox to 2039)", "assert": "90 - ringPole.angleTo(__astro.model.sunDirWorld) * 180 / Math.PI", "min": -8.85, "max": -8.45 },
+
+    { "log": "From the lit (south) side, 100° round from the Sun, with the shadow behind the planet in view." },
+    { "eval": "probe.lookOffSun('Saturn', 100, 5)" },
+    { "eval": "(window.lit = probe.snapshot(), 1)" },
+    { "eval": "window.ring = (px, r, az) => probe.ringBrightness(px, 'Saturn', r, az, 3); 1" },
+    { "name": "the B ring in the planet's shadow is under 60% of the sunward B ring", "assert": "ring(lit, 105000, 0) / ring(lit, 105000, 180)", "max": 0.6 },
+    { "eval": "(__astroPrefs.set('eclipses', false), probe.frames(3)).then(() => { window.noShadow = probe.snapshot(); __astroPrefs.set('eclipses', true); return 1; })" },
+    { "name": "with eclipses off the shadow goes (over 85%)", "assert": "ring(noShadow, 105000, 0) / ring(noShadow, 105000, 180)", "min": 0.85 },
+    { "name": "Cassini Division darker than the A ring outside it (the map runs the right way out)", "assert": "probe.ringBrightness(lit, 'Saturn', 119900, -120, 1) / probe.ringBrightness(lit, 'Saturn', 124000, -120, 1)", "max": 0.4 },
+    { "name": "... and than the B ring inside it", "assert": "probe.ringBrightness(lit, 'Saturn', 119900, -120, 1) / probe.ringBrightness(lit, 'Saturn', 110000, -120, 1)", "max": 0.3 },
+
+    { "eval": "(window.litB = ring(lit, 105000, 180), litB)" },
+
+    { "log": "From the unlit (north) side: only scattered light comes through. (ringBrightness projects with the current camera, so the lit reference was read above.)" },
+    { "eval": "probe.lookOffSun('Saturn', -40, 4)" },
+    { "eval": "(window.unlit = probe.snapshot(), 1)" },
+    { "name": "the camera is north of the rings", "assert": "90 - ringPole.angleTo(__astro.camera.position.clone().sub(sat.mesh.position)) * 180 / Math.PI", "min": 5 },
+    { "name": "the unlit B ring is under 55% of the lit one", "assert": "ring(unlit, 105000, -90) / litB", "max": 0.55 },
+
+    { "goto": "@Saturn" },
+    { "waitFor": "probe.ready('body')", "timeout": 60000 },
+    { "eval": "window.bm = __astro.model; window.bodyPole = new __astro.THREE.Vector3(0, 1, 0).applyQuaternion(bm.rings.mesh.getWorldQuaternion(new __astro.THREE.Quaternion())); 1" },
+    { "name": "body view: the camera looks at the rings' north face", "assert": "bodyPole.dot(__astro.camera.position.clone().normalize())", "min": 0.3 },
+    { "name": "body view: the key light is 20° above the rings on that side", "assert": "90 - bodyPole.angleTo(bm.keyLight.position) * 180 / Math.PI", "min": 19.9, "max": 20.1 }
+  ]
+}

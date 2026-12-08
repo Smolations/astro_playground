@@ -12,6 +12,7 @@ import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/li
 import applyBodyLighting, { NO_LIGHTS } from '../three/lib/body-lighting';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
+import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
 import {
   SUN_RADIUS_KM, applyEclipses, createEclipseUniforms, pickOccluders, sunVisibility, updateEclipseUniforms,
 } from '../three/lib/eclipses';
@@ -187,6 +188,7 @@ export default class BarycenterModel extends React.Component {
     (this.orbits || []).forEach((e) => {
       if (e.lod) e.lod.dispose();
       if (e.clouds) e.clouds.dispose();
+      if (e.rings) e.rings.dispose();
     });
   }
 
@@ -223,6 +225,10 @@ export default class BarycenterModel extends React.Component {
             // more as a body grows on screen.
             const farSet = await loadTierSet('far', body.texture, LOD_OPTIONS);
             const cloudsFar = hasClouds(body.texture) ? await loadCloudTier('far', body.texture) : null;
+            // Rings (Saturn): a small radial profile, loaded once.
+            const ringMap = ringsFor(body.spice_id, body.texture)
+              ? await loadRingTexture(body.texture).catch(() => null)
+              : null;
 
             // Real axial tilt + rotation sense/rate from SPICE (in ECLIPJ2000,
             // the scene frame). Best-effort: a body without orientation falls
@@ -231,7 +237,7 @@ export default class BarycenterModel extends React.Component {
               .then(okJson)
               .catch(() => null);
 
-            return { body, traj, specs, farSet, cloudsFar, orientation };
+            return { body, traj, specs, farSet, cloudsFar, ringMap, orientation };
           } catch (e) {
             console.warn(`Skipping ${body.name} in system view:`, String(e));
             return null;
@@ -420,7 +426,7 @@ export default class BarycenterModel extends React.Component {
     scene.add(this.baryLocator.object3d);
     scene.add(new THREE.AxesHelper(TARGET_SCENE_RADIUS * 0.5));
 
-    this.orbits = this.data.map(({ body, specs, farSet, cloudsFar, traj, orientation }) => {
+    this.orbits = this.data.map(({ body, specs, farSet, cloudsFar, ringMap, traj, orientation }) => {
       const orbit = new Orbit({ scale: this.scale });
       orbit.setBuffer(traj.samples);
       orbit.object3ds.forEach((o) => scene.add(o));
@@ -491,8 +497,20 @@ export default class BarycenterModel extends React.Component {
       // null → fall back to the window start (this.et0).
       const spinEt0 = phased ? orientation.et : null;
 
+      // Rings, in the equatorial plane; the planet's shadow falls on them.
+      const rings = ringMap
+        ? new Rings({
+            map: ringMap,
+            spec: ringsFor(body.spice_id, body.texture),
+            kmToWorld: this.scale,
+            eclipse: this.sunSamples ? createEclipseUniforms() : null,
+          })
+        : null;
+      if (rings) rings.mesh.quaternion.copy(tiltQuat);
+
       scene.add(mesh);
       if (clouds) scene.add(clouds.mesh);
+      if (rings) scene.add(rings.mesh);
 
       // Findability: a constant-pixel dot that fades as the real sphere resolves.
       const locator = new Locator({ worldRadius });
@@ -500,7 +518,7 @@ export default class BarycenterModel extends React.Component {
       scene.add(locator.object3d);
 
       return {
-        orbit, mesh, lod, clouds, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
+        orbit, mesh, lod, clouds, rings, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
         naifId: Number(body.spice_id),
         occluders: [],
       };
@@ -635,6 +653,8 @@ export default class BarycenterModel extends React.Component {
       const others = bodies.filter((b) => b.entry !== e);
       e.occluders = pickOccluders(e.mesh.position, e.worldRadius, others, sunPos, sunRadius);
       updateEclipseUniforms(e.eclipse, { sunPos, sunRadius, occluders: e.occluders, camera });
+      // The planet shadows its own rings.
+      if (e.rings) e.rings.updateShadow({ sunPos, sunRadius, planet: bodies.find((b) => b.entry === e), camera });
     });
   }
 
@@ -729,7 +749,7 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
-      this.orbits.forEach(({ orbit, mesh, lod, clouds, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius }) => {
+      this.orbits.forEach(({ orbit, mesh, lod, clouds, rings, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius }) => {
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
@@ -758,6 +778,8 @@ export default class BarycenterModel extends React.Component {
           _driftQ.setFromAxisAngle(LOCAL_POLE, CloudLayer.driftRad((this.et - ref) / 86400));
           clouds.mesh.quaternion.copy(mesh.quaternion).multiply(_driftQ);
         }
+        // Rings follow the planet (tilt only; set once at build).
+        if (rings) rings.mesh.position.copy(pos);
       });
 
       // Aim the real Sun light from the Sun's current direction.

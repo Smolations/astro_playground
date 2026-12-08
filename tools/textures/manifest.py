@@ -9,7 +9,7 @@ fidelity:
     partial   - real mission data, incomplete coverage or interpolated fill
     synthetic - artistic/procedural composite, not measured surface data
 
-kind:      color | normal | emissive | specular | clouds
+kind:      color | normal | emissive | specular | clouds | rings
 from_dem:  when true, the URL is an elevation raster and the tool DERIVES a
            normal map from it (numeric gradient transform, not a conversion).
            The DEM entries also carry radius_km (for physical slopes),
@@ -181,6 +181,14 @@ TIER1 = [
          "jupiter_2k_color.jpg", "synthetic"),
     _sss("Saturn", 699, "e/ea/Solarsystemscope_texture_2k_saturn.jpg",
          "saturn_2k_color.jpg", "synthetic"),
+    # Saturn's rings: a radial profile (colour + alpha, inner edge on the
+    # left), 2048x125. Its radial scale is calibrated against the real ring
+    # edges (C ring inner, B inner, the Cassini Division, A outer): it spans
+    # 71,440-140,990 km, and the fit puts the Encke Gap within 7 px of its dip
+    # (RINGS in three/lib/rings.js). Commons notes the colours are slightly
+    # more saturated than real; `synthetic` like the planet's own map.
+    _sss("Saturn", 699, "7/7d/Solarsystemscope_texture_2k_saturn_ring_alpha.png",
+         "saturn_rings_2k.png", "synthetic", kind="rings"),
     _sss("Uranus", 799, "9/95/Solarsystemscope_texture_2k_uranus.jpg",
          "uranus_2k_color.jpg", "synthetic"),
     _sss("Neptune", 899, "1/1e/Solarsystemscope_texture_2k_neptune.jpg",
