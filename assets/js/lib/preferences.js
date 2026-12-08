@@ -64,6 +64,7 @@ function coerce(key, value) {
   const spec = schema[key];
   if (!spec) throw new Error(`unknown setting: ${key}`);
   if (spec.type === 'boolean') return !!value;
+  if (spec.type === 'choice') return spec.options.includes(value) ? value : values[key];
   const n = Number(value);
   if (!Number.isFinite(n)) return values[key];
   return Math.min(spec.max, Math.max(spec.min, n));

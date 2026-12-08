@@ -48,6 +48,14 @@ defmodule AstroPlaygroundWeb.Requests.PreferencesTest do
       assert get(conn, "/api/preferences") |> json_response(200) |> Map.fetch!("saved") == %{}
     end
 
+    test "a choice setting takes only one of its options", %{conn: conn} do
+      body = put_values(conn, %{"lod_max_tier" => "huge"}) |> json_response(422)
+      assert body["errors"] == %{"lod_max_tier" => ["must be one of far, mid, near"]}
+
+      body = put_values(conn, %{"lod_max_tier" => "mid"}) |> json_response(200)
+      assert body["values"]["lod_max_tier"] == "mid"
+    end
+
     test "422 without a values object", %{conn: conn} do
       body = send_json(conn, :put, "/api/preferences", %{sun_compression: 0.4}) |> json_response(422)
       assert body["errors"] == %{"values" => ["must be an object of setting => value"]}

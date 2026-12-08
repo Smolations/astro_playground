@@ -8,6 +8,7 @@ import QuantScale from '../three/lib/quant-scale';
 import util from '../three/util';
 import simSettings, { clearBaseEtPerWallSecond } from '../three/lib/sim-settings';
 import { exposeForTests } from '../three/lib/test-hook';
+import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/lib/lod';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
@@ -29,6 +30,13 @@ const BODY_DISPLAY_TILT_DEG = 23.4;
 const BODY_SUN_INTENSITY = 1;
 const SUN_SPICE_ID = '10';
 
+// Level of detail (three/lib/lod.js): the near tier's detail maps here, as
+// material slot -> texture-record field. The body view opens framed close, so
+// it loads the near tier up front (no blurry first frame) and drops tiers only
+// if you zoom out.
+const LOD_OPTIONS = { detail: { normalMap: 'normal', displacementMap: 'displacement' } };
+const OPENING_TIER = 'near';
+
 const _axesHelper = Symbol('axesHelper');
 const _bodies = Symbol('bodies');
 const _body = Symbol('body');
@@ -44,7 +52,7 @@ export default class SpheroidModel extends React.Component {
       loading: true,
     };
 
-    this.maps = {};
+    this.openingSet = {};
     this.sunlight = createSunlightSettings('body');
     this.sunAu = null; // real distance from the Sun; null for the Sun itself or if unknown
     this.guiSettings = {};
@@ -88,6 +96,16 @@ export default class SpheroidModel extends React.Component {
   }
 
 
+  componentWillUnmount() {
+    this.unmounted = true;
+    if (this.lod) this.lod.dispose();
+  }
+
+  // True when the body shows the level of detail its size calls for.
+  lodSettled() {
+    return !this.lod || this.lod.settled;
+  }
+
   async componentDidMount() {
     // The showcase view uses a fixed display tilt + uniform spin (no SPICE
     // orientation needed). Clear any base rate a prior system view registered,
@@ -96,13 +114,8 @@ export default class SpheroidModel extends React.Component {
     clearBaseEtPerWallSecond();
 
     // Texture images are optional; a body with no (or a missing) map simply
-    // renders as a bland sphere. Never let a failed load block the render.
-    try {
-      this.maps = await this.loadMaps(this.props.texture);
-    } catch (err) {
-      console.warn('texture loading failed; rendering without maps', err);
-      this.maps = {};
-    }
+    // renders as a bland sphere. Failed loads are left out, never fatal.
+    this.openingSet = await loadTierSet(OPENING_TIER, this.props.texture, LOD_OPTIONS);
 
     // Real distance from the Sun, used only by the non-Showcase brightness
     // modes. Best-effort: without it, the view stays in Showcase.
@@ -191,10 +204,9 @@ export default class SpheroidModel extends React.Component {
 
   getBody() {
     const { specs } = this.props;
-    const { maps } = this;
 
     const body = new Spheroid({
-      maps,
+      maps: {},
       specOpts: this.bodyGroupSpecOpts,
       ...specs,
     });
@@ -213,41 +225,19 @@ export default class SpheroidModel extends React.Component {
     return directionalLight;
   }
 
-  async loadMaps(texture) {
-    const path = '/images';
-    const toLoad = [];
-    const maps = {};
-    let promise;
-
-    if (texture) {
-      for (const [textureType, texturePath] of Object.entries(texture)) {
-        if (texturePath && !textureType.endsWith('id')) {
-          promise = util.loadTexture(`${path}/${texturePath}`)
-            .then((map) => {
-              const key = (textureType !== 'map') ? `${textureType}Map` : textureType;
-              console.log(`adding maps.${key} = %o`, map);
-              maps[key] = map;
-            })
-            .catch(() => {
-              // Missing/failed texture — skip it and render without this map.
-              console.warn(`texture unavailable, skipping: ${texturePath}`);
-            });
-
-          toLoad.push(promise);
-        }
-      }
-    }
-
-    console.log('maps = %o', maps);
-    return await Promise.all(toLoad)
-      .then(() => maps);
-  }
-
-
   preRender = ({ scene }) => {
     this[_axesHelper] = this.getAxesHelper({ length: this.bodyScale.max * 2 });
     this[_body] = this.getBody();
     this.applyDisplayTilt(this[_body]);
+    const body = this[_body];
+    this.lod = new BodyLod({
+      name: this.props.info && this.props.info.name,
+      texture: this.props.texture,
+      mesh: body.mesh,
+      makeGeometry: (segments) => body.makeGeometry(segments),
+      initial: { tier: OPENING_TIER, set: this.openingSet },
+      ...LOD_OPTIONS,
+    });
     console.log(this[_body].toString());
 
     scene.add( this[_axesHelper] );
@@ -280,8 +270,12 @@ export default class SpheroidModel extends React.Component {
     this.spinRad = 0;
     const spinRadPerSec = (2 * Math.PI) / BODY_SPIN_SECONDS_PER_REV;
 
+    const bodyCentre = new THREE.Vector3();
+
     const render = () => {
+      if (this.unmounted) return; // stop drawing once the view is gone
       const delta = clock.getDelta();
+      lodMonitor.frame(delta, renderer);
 
       if (this.guiSettings.animate) {
         // Uniform baseline spin for every body, scaled by the global time
@@ -297,6 +291,7 @@ export default class SpheroidModel extends React.Component {
       }
 
       controls.update();
+      this.lod.update(projectedRadiusPx(this[_body].radius, bodyCentre, camera, renderer.domElement.height));
 
       // Render the scene/camera combination
       renderer.render(scene, camera);

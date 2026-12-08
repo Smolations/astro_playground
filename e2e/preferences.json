@@ -10,7 +10,7 @@
     { "name": "the dialog has a field for every setting",
       "assert": "document.querySelectorAll('#settings_dialog .settings_field').length === Object.keys(__astroPrefs.getSchema()).length && document.querySelectorAll('#settings_dialog .settings_field').length > 0" },
     { "name": "settings are listed in the defaults file's order",
-      "assert": "[...document.querySelectorAll('#settings_dialog .settings_field input')].map(i => i.id.replace('pref_', '')).join() === Object.keys(__astroPrefs.getSchema()).join()" },
+      "assert": "[...document.querySelectorAll('#settings_dialog [id^=pref_]')].map(i => i.id.replace('pref_', '')).join() === Object.keys(__astroPrefs.getSchema()).join()" },
     { "shot": "settings-dialog" },
 
     { "slider": ["#pref_time_scale", 3] },

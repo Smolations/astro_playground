@@ -27,6 +27,19 @@
       tick(n);
     });
 
+  // Wait until level of detail has caught up with the camera (#30): every body
+  // shows the tier its on-screen size calls for, with nothing loading. Call it
+  // after moving the camera and before reading pixels.
+  const lodSettle = async (timeoutMs = 20000) => {
+    const t0 = performance.now();
+    await frames(2);
+    while (!h().model.lodSettled()) {
+      if (performance.now() - t0 > timeoutMs) throw new Error('level of detail did not settle');
+      await frames(1);
+    }
+    await frames(2); // let swapped textures reach the screen
+  };
+
   const post = (path, body) =>
     fetch(path, {
       method: 'POST',
@@ -95,6 +108,7 @@
     controls.target.copy(c);
     camera.position.copy(place(c, sun, r));
     controls.update();
+    await lodSettle();
     m.sunLight.visible = false;
     if (hideAmbient) m.ambientLight.visible = false;
     await frames(3);
@@ -135,6 +149,46 @@
     frames,
     nowUtc,
     separation,
+
+    lodSettle,
+
+    // Level of detail of `body` (system view; omit it in the body view): the
+    // tier shown, the tier wanted, on-screen radius (px), sphere segments, and
+    // the path of the colour map in use.
+    lod: (body) => {
+      const m = h().model;
+      const lod = body ? entry(body).lod : m.lod;
+      const map = lod.mesh.material.map;
+      const src = map && map.image ? new URL(map.image.currentSrc || map.image.src).pathname : null;
+      const night = lod.mesh.material.emissiveMap;
+      return {
+        tier: lod.tier,
+        want: lod.want,
+        px: lod.px,
+        segments: lod.segments,
+        map: src,
+        nightLights: !!(night && night.image && night.image.src),
+        normalMap: !!lod.mesh.material.normalMap,
+      };
+    },
+
+    // Bodies whose shown tier doesn't fit their on-screen size, given the
+    // thresholds, the 0.8 hysteresis band and the tier cap. [] when all fit.
+    lodMismatches: () => {
+      const p = window.__astroPrefs;
+      const mid = p.get('lod_mid_px');
+      const near = p.get('lod_near_px');
+      const cap = ['far', 'mid', 'near'].indexOf(p.get('lod_max_tier'));
+      const fits = (tier, px) => {
+        const lo = [0, 0.8 * mid, 0.8 * near][tier];
+        const hi = [mid, near, Infinity][tier];
+        return px >= lo && (px < hi || tier === cap);
+      };
+      const m = h().model;
+      return (m.orbits ? m.orbits.map((e) => e.lod) : [m.lod])
+        .filter((l) => !fits(['far', 'mid', 'near'].indexOf(l.tier), l.px))
+        .map((l) => `${l.name}: ${l.tier} at ${l.px.toFixed(1)} px`);
+    },
 
     // True once the given view ('system' | 'body') is on the page.
     ready: (view) => !!window.__astro && (!view || window.__astro.view === view),
@@ -273,6 +327,7 @@
       camera.position.copy(c).addScaledVector(dir.normalize(), radii * e.worldRadius);
       controls.update();
       await frames(3);
+      await lodSettle();
       return camera.position.distanceTo(c) / e.worldRadius;
     },
 

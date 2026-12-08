@@ -1,0 +1,58 @@
+{
+  "about": "Level of detail (#30): each body's tier follows its on-screen radius (far: 64 px thumbnail, mid: 512 px map, near: full map plus night lights and normal map), with hysteresis at the boundaries, live settings, freed textures on a drop, and both views. Leaving a view stops its render loop and frees its textures. Sizes assume the default 1000x800 viewport and fov 70: a body d radii away is about 571/d px.",
+  "steps": [
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "eval": "(__astro.model.guiSettings.animate = false, probe.lodSettle())" },
+    { "name": "overview: every body's tier fits its size", "assert": "probe.lodMismatches()", "equals": [] },
+    { "name": "overview: the Moon is far, on the 64 px thumbnail", "assert": "(l => [l.tier, l.map, l.segments])(probe.lod('Luna'))",
+      "equals": ["far", "/images/lod/64/moon_2k_color.jpg", 16] },
+    { "name": "overview: no night lights below the near tier", "assert": "probe.lod('Earth').nightLights", "equals": false },
+
+    { "eval": "probe.look('Earth', 'sun', 15)" },
+    { "name": "15 radii (~38 px): mid, on the 512 px map", "assert": "(l => [l.tier, l.map, l.nightLights, l.normalMap, l.segments])(probe.lod('Earth'))",
+      "equals": ["mid", "/images/lod/512/earth_daymap_2k_color.jpg", false, false, 32] },
+    { "eval": "probe.look('Earth', 'sun', 6.7)" },
+    { "name": "hysteresis: ~85 px from mid stays mid (promotes at 96)", "assert": "probe.lod('Earth').tier", "equals": "mid" },
+
+    { "eval": "probe.look('Earth', 'sun', 4.5)" },
+    { "name": "4.5 radii, the Focus framing (~127 px): near, full map and detail maps", "assert": "(l => [l.tier, l.map, l.nightLights, l.normalMap, l.segments])(probe.lod('Earth'))",
+      "equals": ["near", "/images/earth_daymap_2k_color.jpg", true, true, 64] },
+    { "eval": "(window.memNear = __astro.lod.textureBytes())" },
+    { "eval": "probe.look('Earth', 'sun', 6.7)" },
+    { "name": "hysteresis: ~85 px from near stays near (drops below 77)", "assert": "probe.lod('Earth').tier", "equals": "near" },
+
+    { "eval": "probe.look('Earth', 'sun', 15)" },
+    { "name": "back to mid", "assert": "probe.lod('Earth').tier", "equals": "mid" },
+    { "name": "dropping frees the near tier's textures (2K map, night lights, normal map)",
+      "assert": "memNear - __astro.lod.textureBytes()", "min": 10000000 },
+
+    { "eval": "probe.look('Earth', 'sun', 4.5)" },
+    { "eval": "(__astroPrefs.set('lod_max_tier', 'mid'), probe.lodSettle())" },
+    { "name": "setting: Highest tier = mid caps Earth up close", "assert": "probe.lod('Earth').tier", "equals": "mid" },
+    { "eval": "(__astroPrefs.set('lod_max_tier', 'near'), __astroPrefs.set('lod_segments_near', 96), probe.lodSettle())" },
+    { "name": "setting: near segments apply live",
+      "assert": "__astro.model.orbits.find(e => e.body.name === 'Earth').mesh.geometry.parameters.widthSegments", "equals": 96 },
+    { "name": "up close, every body's tier still fits its size", "assert": "probe.lodMismatches()", "equals": [] },
+
+    { "eval": "__astroPrefs.set('lod_overlay', true)" },
+    { "waitFor": "document.querySelectorAll('#lod_overlay tbody tr').length === __astro.model.orbits.length", "timeout": 5000 },
+    { "name": "overlay lists Earth as near", "assert": "[...document.querySelectorAll('#lod_overlay tbody tr')].some(r => /^Earthnear/.test(r.textContent))" },
+    { "shot": "lod-overlay" },
+    { "eval": "__astroPrefs.set('lod_overlay', false)" },
+
+    { "log": "Leaving the system view inside the app (no reload) must stop it and free its textures." },
+    { "eval": "(window.oldModel = __astro.model, oldModel.guiSettings.animate = true, fetch('/api/home_manifest').then(r => r.json()).then(m => { const b = m.systems.flatMap(s => s.bodies).find(b => b.name === 'Earth'); history.pushState({}, '', b.route); dispatchEvent(new PopStateEvent('popstate')); }))" },
+    { "waitFor": "probe.ready('body')", "timeout": 60000 },
+    { "name": "the system view's render loop stopped", "assert": "(async () => { const a = oldModel.et; await probe.frames(10); return oldModel.unmounted && oldModel.et === a; })()" },
+    { "name": "only the body view's level of detail is live", "assert": "__astro.lod.bodies().map(b => b.name)", "equals": ["Earth"] },
+
+    { "eval": "probe.lodSettle()" },
+    { "name": "body view opens near: full map, normal map", "assert": "(l => [l.tier, l.map, l.normalMap])(probe.lod())",
+      "equals": ["near", "/images/earth_daymap_2k_color.jpg", true] },
+    { "eval": "(__astro.camera.position.multiplyScalar(20), __astro.controls.update(), probe.lodSettle())" },
+    { "name": "body view zoomed out (as far as the controls allow) leaves near, for a variant map",
+      "assert": "(l => l.tier !== 'near' && l.map.startsWith('/images/lod/'))(probe.lod())" },
+    { "name": "body view: its tier fits its size", "assert": "probe.lodMismatches()", "equals": [] }
+  ]
+}

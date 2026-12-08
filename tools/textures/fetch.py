@@ -18,6 +18,9 @@ Usage (from the repo root, via the tooling container):
     docker compose run --rm textures --only Charon Triton
     docker compose run --rm textures --list          # show plan, fetch nothing
     docker compose run --rm textures --force         # re-fetch existing
+    docker compose run --rm textures --variants      # only (re)build LoD variants
+
+Every run ends by generating the level-of-detail variants (variants.py, #30).
 """
 
 import argparse
@@ -28,6 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import manifest  # noqa: E402
+import variants  # noqa: E402
 
 OUT_DIR = os.path.join("assets", "static", "images")
 
@@ -230,7 +234,13 @@ def main():
     ap.add_argument("--only", nargs="+", metavar="BODY", help="only these bodies")
     ap.add_argument("--list", action="store_true", help="show plan, fetch nothing")
     ap.add_argument("--force", action="store_true", help="re-fetch existing files")
+    ap.add_argument("--variants", action="store_true",
+                    help="only (re)build the LoD variants of maps already on disk")
     args = ap.parse_args()
+
+    if args.variants:
+        variants.generate(force=args.force, log=log)
+        return 0
 
     entries = manifest.TIERS[args.tier] if args.tier else manifest.all_entries()
     if args.only:
@@ -263,6 +273,8 @@ def main():
         f"{results['failed']} failed")
     if failures:
         log("failed: " + ", ".join(failures))
+    log("")
+    variants.generate(log=log)
     # Missing textures are non-fatal: the renderer degrades to a bland sphere.
     return 0
 

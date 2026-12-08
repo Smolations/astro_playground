@@ -98,7 +98,11 @@ docker compose run --rm textures --only Hyperion --force # re-fetch existing
 The tooling (behind the compose `tools` profile) downloads with a browser UA +
 backoff (Commons/USGS rate-limit), transcodes GeoTIFF→JPEG via `gdal_translate`,
 downsamples to `max_width`, and derives normal maps from DEMs with numpy. Output
-goes to `assets/static/images/`. Missing fetches are non-fatal.
+goes to `assets/static/images/`. Missing fetches are non-fatal. Every run ends
+by building the level-of-detail variants of the colour maps (`variants.py`:
+64 px and 512 px copies under `images/lod/`, #30). A new colour map gets them
+automatically; for a hand-placed one, run `docker compose run --rm textures
+--variants`.
 
 ## Step 4 — Seed the DB row (keep it in sync with the manifest)
 
