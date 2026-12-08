@@ -1,5 +1,5 @@
 {
-  "about": "System views pinned at the default epoch. Overviews are pinned 20 days into the loaded window so the trails show; the Moon close-up uses 2026-01-01, two days before full moon. Tier 1 covers the numbers (smoke, physics, controls); this set is about framing and legibility.",
+  "about": "System views pinned at the default epoch. Overviews are pinned 20 days into the loaded window so the trails show; the Moon close-up uses 2026-01-01, two days before full moon. Tier 1 covers the numbers (smoke, physics, controls); this set is about framing and legibility. The last shot is Io's shadow on Jupiter (#28 item 3).",
   "tags": [
     "system"
   ],
@@ -131,6 +131,26 @@
         "Charon, then Styx, Nix, Kerberos and Hydra in widening, near-circular, coplanar orbits.",
         "The orbit plane is steeply inclined to the ecliptic axes (Pluto's obliquity is about 120\u00b0).",
         "Received about 1/1255 of Earth's (35 AU), and Compressed mode keeps it visible."
+      ]
+    },
+    {
+      "goto": "@Jupiter Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-02T13:30:00')"
+    },
+    {
+      "eval": "probe.lookOffSun('Jupiter', 40, 3)"
+    },
+    {
+      "shot": "jupiter-io-shadow",
+      "check": [
+        "Io's shadow on Jupiter, 2026-01-02 13:30 UTC, seen 40\u00b0 off the Sun line: a small, sharp, black oval on the cloud bands left of centre, not a blur.",
+        "Io itself is not in front of its shadow (it's off to the side or out of frame); the rest of the disc is evenly lit."
       ]
     }
   ]

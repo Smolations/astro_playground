@@ -164,6 +164,20 @@ just the system view zoomed in. All in `BarycenterModel`:
   sunlight, hence the gating to the night side. The gains also follow the
   Sunlight mode. It replaced the flat night-side ambient fudge:
   `NIGHT_AMBIENT_SCALE` is now a 0.03 floor, so a new-moon night is dark.
+- **Eclipses (#28 item 3).** `three/lib/eclipses.js`, system view only (it
+  needs the real Sun). Analytic, not shadow maps: per pixel, the shader
+  measures how much of the Sun's disc each occluder covers (the overlap of two
+  discs), so umbra, penumbra and annular eclipses are exact at any scale.
+  Each frame the CPU picks, per body, up to 4 occluders whose penumbra cone can
+  reach it (usually none) and passes them in view space; a body's cloud layer
+  shares its uniforms. Only the Sun's directional light is dimmed (patched
+  into three's lighting loop). A deep eclipse counts as night in
+  `body-lighting.js` (city lights on in the umbra, the eclipsed Moon at the
+  night floor). Earth's atmosphere reddens its umbra: the eclipsed Moon glows
+  copper, stylised by the `eclipse_glow` setting (real ≈ 1e-4). `eclipses`
+  turns it off. The geometry uses true radii and positions (not the meshes),
+  so a future exaggerated scale (#4) won't distort shadows. Verified against
+  SPICE at the 2026-08-12 total solar and 2026-03-03 total lunar eclipses.
 - **Focus body** (GUI button). Dollies the camera to frame the *followed* body at
   a lit 3/4 angle (`FRAME_RADII`, offset off the Sun direction by
   `FOCUS_SUN_AZIMUTH_DEG`), eased over `FOCUS_SECONDS` via `Clock.getDelta` +

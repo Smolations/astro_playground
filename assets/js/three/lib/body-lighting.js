@@ -37,7 +37,9 @@ NO_LIGHTS.needsUpdate = true;
 // is untouched. Returns the uniforms the render loop updates each frame:
 // uSunDirView and uReflDirView are unit directions in VIEW space (matching the
 // shader's normals); uReflColor is the reflected light's colour × intensity.
-// uSunDirView must track the Sun light so every terminator lines up. Pass
+// uSunDirView must track the Sun light so every terminator lines up. With
+// eclipses (eclipses.js) on the same material, a deep eclipse counts as night.
+// Pass
 // another material's `uniforms` to light this one with them (a cloud layer
 // over its body).
 export default function applyBodyLighting(material, { nightLights = false, reflected = false, uniforms = null } = {}) {
@@ -66,6 +68,9 @@ export default function applyBodyLighting(material, { nightLights = false, refle
         `#include <emissivemap_fragment>
         float sunElevation = dot( normalize( vNormal ), uSunDirView );
         float nightFactor = 1.0 - smoothstep( ${NIGHT_LIGHTS_ON.toFixed(3)}, ${NIGHT_LIGHTS_OFF.toFixed(3)}, sunElevation );
+        #ifdef ECLIPSES
+        nightFactor = max( nightFactor, eclipseNight ); // a deep eclipse is night (eclipses.js)
+        #endif
         ${nightLights ? 'totalEmissiveRadiance *= nightFactor;' : ''}`
       )
       // Night side: ambient down to a floor, reflected light added as a
