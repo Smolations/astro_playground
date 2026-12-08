@@ -777,25 +777,14 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
+      // Place every body for this instant first, then move the camera, then
+      // size them: a focused Phobos moves ~1,400 km a frame at 1x with the
+      // camera ~50 km out, so sizing against last frame's camera saw a speck.
       this.orbits.forEach((entry) => {
-        const { orbit, mesh, lod, clouds, rings, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius } = entry;
+        const { orbit, mesh, clouds, rings, tiltQuat, spinRate, spinEt0 } = entry;
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
-        if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
-        // Drawn at least min_body_px in radius (min-size.js); detail follows
-        // the size drawn.
-        const truePx = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
-        const inflate = minSizeScale(truePx);
-        const px = truePx * inflate;
-        mesh.scale.setScalar(inflate);
-        if (clouds) clouds.inflate(inflate);
-        if (rings) rings.mesh.scale.setScalar(inflate);
-        entry.drawnRadius = (rings ? rings.outerWorld : worldRadius) * inflate;
-        lod.update(px);
-        // (The Sun's unlit material has no relief.)
-        if (mesh.material.normalScale) mesh.material.normalScale.setScalar(getPref('relief_strength'));
-        if (glint) updateOceanGlint(glint);
 
         // Spin about the true pole at the real rate, phased off the same
         // ephemeris clock as the orbit. Compose tilt ∘ spin: spin is about the
@@ -811,7 +800,6 @@ export default class BarycenterModel extends React.Component {
 
         // Clouds ride on the body, drifting east about the same pole.
         if (clouds) {
-          clouds.update(px);
           clouds.mesh.position.copy(pos);
           _driftQ.setFromAxisAngle(LOCAL_POLE, CloudLayer.driftRad((this.et - ref) / 86400));
           clouds.mesh.quaternion.copy(mesh.quaternion).multiply(_driftQ);
@@ -819,6 +807,36 @@ export default class BarycenterModel extends React.Component {
         // Rings follow the planet (tilt only; set once at build).
         if (rings) rings.mesh.position.copy(pos);
       });
+
+      if (this._focusRequested) {
+        this._focusRequested = false;
+        this.beginFocus(camera, controls);
+      }
+      if (this._focus) this.stepFocus(camera, controls, delta);
+      else this.applyFollow(camera, controls);
+      controls.update();
+
+      // Size each body against this frame's camera.
+      this.orbits.forEach((entry) => {
+        const { mesh, lod, clouds, rings, glint, locator, worldRadius } = entry;
+        const pos = mesh.position;
+        if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
+        // Drawn at least min_body_px in radius (min-size.js); detail follows
+        // the size drawn.
+        const truePx = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
+        const inflate = minSizeScale(truePx);
+        const px = truePx * inflate;
+        mesh.scale.setScalar(inflate);
+        if (clouds) clouds.inflate(inflate);
+        if (rings) rings.mesh.scale.setScalar(inflate);
+        entry.drawnRadius = (rings ? rings.outerWorld : worldRadius) * inflate;
+        lod.update(px);
+        if (clouds) clouds.update(px);
+        // (The Sun's unlit material has no relief.)
+        if (mesh.material.normalScale) mesh.material.normalScale.setScalar(getPref('relief_strength'));
+        if (glint) updateOceanGlint(glint);
+      });
+      fitNearPlane(camera, this.orbits.map((e) => ({ pos: e.mesh.position, radius: e.drawnRadius || e.worldRadius })));
 
       // The Sun at the centre: light at its position, each body's own
       // falloff, the glow. The readout is the followed body's.
@@ -845,14 +863,6 @@ export default class BarycenterModel extends React.Component {
         }
       }
 
-      if (this._focusRequested) {
-        this._focusRequested = false;
-        this.beginFocus(camera, controls);
-      }
-      if (this._focus) this.stepFocus(camera, controls, delta);
-      else this.applyFollow(camera, controls);
-      controls.update();
-      fitNearPlane(camera, this.orbits.map((e) => ({ pos: e.mesh.position, radius: e.drawnRadius || e.worldRadius })));
 
       // Day/night blend: hand each night-lit body the Sun direction in view
       // space (the frame its shader's vNormal lives in), from the final camera.
