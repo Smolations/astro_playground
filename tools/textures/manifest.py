@@ -370,12 +370,8 @@ TIER4 = [
     _schenk("Iapetus", 608, "PIA18436", "iapetus_2k_color.jpg"),
 
     # Titan: no PD colour surface map exists — keep the grayscale 938 nm mosaic.
-    _usgs("Titan", 606,
-          f"{_CKAN}/8ee17e4e-26c6-4e22-9c23-bc9a4c7ed35e/resource/"
-          "c3f3006c-3174-4716-920f-44f5dc749a4a/download/"
-          "titan_iss_p19658_mosaic_global_1024.jpg",
-          "titan_1k_grayscale.jpg", "partial", "Cassini ISS",
-          center_lon=180),
+    _usgs("Titan", 606, f"{_MOSAIC}/Titan_ISS_P19658_Mosaic_Global_4km.tif",
+          "titan_2k_gray.jpg", "partial", "Cassini ISS", center_lon=180),
 ]
 
 # ---------------------------------------------------------------------------

@@ -452,7 +452,7 @@ Seeds.Tex.schenk(rhea, "PIA18438",      map: "rhea_2k_color.jpg", normal: "rhea_
 Seeds.Tex.schenk(iapetus, "PIA18436",   map: "iapetus_2k_color.jpg",   fidelity: :real)
 # Titan has no public-domain colour surface map — keep the grayscale 938 nm ISS
 # mosaic (coarse, haze-limited).
-Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_1k_grayscale.jpg", fidelity: :partial)
+Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_2k_gray.jpg", resolution: "2048x1024", fidelity: :partial)
 
 # Phoebe: the Cassini flyby map (black where unseen), with relief from its SPC
 # shape model; Phoebe is irregular, so the normals carry its shape.

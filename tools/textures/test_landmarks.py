@@ -43,7 +43,7 @@ class ColourMaps(unittest.TestCase):
 
     def test_titan_xanadu_is_at_100w(self):
         # Xanadu (bright) vs the Belet dune sea (dark), ~105E.
-        a = load("titan_1k_grayscale.jpg")
+        a = load("titan_2k_gray.jpg")
         self.assertGreater(box(a, -120, -80, -20, 0), box(a, 90, 120, -15, 0) + 60)
 
     def test_europa_trailing_hemisphere_is_darker(self):

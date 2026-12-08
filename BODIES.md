@@ -439,7 +439,7 @@ table (`source`, `source_url`, `license`, `attribution`, `resolution`,
 The authoritative source going forward. Mission-derived, public domain, stable,
 citable. Products are GeoTIFF and often very large (Pluto's DEM is ~591 MB), so
 they require conversion and downscaling before a browser can use them.
-Io, Europa, Ganymede, Callisto, Charon and Phobos are fetched from the full
+Io, Europa, Ganymede, Callisto, Titan, Charon and Phobos are fetched from the full
 GeoTIFFs and area-averaged to 2K; they used to come from USGS's 1K JPEG
 previews of the same products (each new map matches its predecessor best at
 0° shift, r ≥ 0.986; Io 0.857, whose colour merge also folds in Voyager
