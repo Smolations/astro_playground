@@ -129,7 +129,8 @@ def to_jpeg(src, dest, max_width, recentre=False):
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None  # these are legitimately enormous
     with Image.open(src) as im:
-        im = im.convert("RGB")
+        # Keep an alpha channel (a ring profile's transparency).
+        im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
         if im.width > max_width:
             height = round(im.height * max_width / im.width)
             im = im.resize((max_width, height), Image.LANCZOS)
@@ -145,7 +146,8 @@ def to_png(src, dest, max_width, recentre=False):
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None
     with Image.open(src) as im:
-        im = im.convert("RGB")
+        # Keep an alpha channel (a ring profile's transparency).
+        im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
         if im.width > max_width:
             height = round(im.height * max_width / im.width)
             im = im.resize((max_width, height), Image.LANCZOS)

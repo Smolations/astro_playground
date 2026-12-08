@@ -24,6 +24,7 @@ run's output dir (`tmp/e2e/<stamp>/FAIL-*.png`).
 | `lod.json` | Level of detail: each body's tier fits its on-screen size (thumbnail far, 512 px mid, full map plus night lights and normal map near), hysteresis holds at both boundaries, a drop frees the near textures, and the tier cap and segment settings apply live. Terrain relief reaches both views and measurably changes the picture. Both views, the overlay, and leaving a view inside the app (its render loop stops and its textures are freed). |
 | `surface.json` | Earth's ocean glint and clouds, in both views. The glint brightens the sea under the Sun and leaves land alone. The clouds follow level of detail at every tier and drift 10°/day east of the ground. They brighten the day side, are moonlit at full moon, and add no light at new moon. The Clouds setting hides them and stops their loading. |
 | `relief.json` | Relief from elevation models (#40): the near tier carries the normal map for Mars, the Moon and Pluto (system view) and Phobos (body view), and Olympus Mons on a Martian morning gets a brighter east flank and a darker west flank with relief up, which a swapped or flipped axis would get wrong. |
+| `rings.json` | Saturn's rings: they lie in Saturn's equator (against the IAU pole), the Sun is on their south side by SPICE's 8.66° (2026-12-08), the planet's shadow darkens them and goes with the `eclipses` setting, the unlit face is darker than the lit one, and the Cassini Division is dark between the B and A rings (the radial map runs the right way). The body view shows the lit face. Uses `probe.ringBrightness`. |
 | `eclipses.json` | Eclipses against SPICE at 2026's real ones. Solar (08-12): the scene covers the whole Sun at SPICE's shadow axis (within 1.5° of NASA's greatest eclipse), the penumbra 10° away, nothing far off, and the pixels there go dark. Lunar (03-03): the Moon goes dark and red, black with the glow off. No occluders a day later; Io's shadow on Jupiter; the setting turns it off. |
 | `controls.json` | Focus frames at 4.5 radii and the zoom cap stops at 3. Now moves the clock to the real time, with correct lighting and a trail that doesn't cut a chord across the jump. The night-lights factor is 0 in daylight and 1 at night, measured from pixels. |
 
@@ -56,6 +57,9 @@ Assertions evaluate JavaScript in the page and compare the result with
 `lodMismatches()`, `lodSettle()`, `settle()`,
 `lookAtPoint(body, lat, lon, radii)`, `snapshot()`, `meanDiff(a, b)`,
 `surfaceBrightness(snapshot, body, lat, lon, half)`,
+`ringBrightness(snapshot, body, radiusKm, azDeg, half)` (az from the anti-Sun
+direction; it projects with the current camera, so read a snapshot before
+moving),
 `brightness(snapshot, half)`, `channels(snapshot, half)`, `occluders(body)`,
 `shadowAxis(utc)`, `sunVisibilityAt(body, lat, lon)`, `lookOffSun(body, deg)`. The surface samplers (`nightLights`,
 `reflectedSplit`) hide a cloud layer for the frame they read. It reads the live view through `window.__astro`, a dev-only

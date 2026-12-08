@@ -12,6 +12,8 @@ import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/li
 import { get as getPref } from '../lib/preferences';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
+import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
+import { SUN_RADIUS_KM, createEclipseUniforms } from '../three/lib/eclipses';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
@@ -31,6 +33,13 @@ const BODY_DISPLAY_TILT_DEG = 23.4;
 // body's real distance from the Sun (three/lib/sunlight.js). The default mode
 // here is Showcase, so every body is bright on its day side.
 const BODY_SUN_INTENSITY = 1;
+// A ringed body's key light rises this far above the ring plane, on the
+// camera's side. The usual light lies in the display equator (an equinox), so
+// it would graze the rings edge-on and leave them black.
+const RING_LIGHT_ELEVATION_DEG = 20;
+// Heliocentric distance assumed for the Sun's disc (the planet's shadow edge)
+// until the real one arrives.
+const DEFAULT_SUN_AU = 9.5;
 const SUN_SPICE_ID = '10';
 
 // Level of detail (three/lib/lod.js): the near tier's detail maps here, as
@@ -104,6 +113,7 @@ export default class SpheroidModel extends React.Component {
     this.unmounted = true;
     if (this.lod) this.lod.dispose();
     if (this.clouds) this.clouds.dispose();
+    if (this.rings) this.rings.dispose();
   }
 
   // True when the body (and its cloud layer) shows the level of detail its
@@ -123,6 +133,8 @@ export default class SpheroidModel extends React.Component {
     // renders as a bland sphere. Failed loads are left out, never fatal.
     this.openingSet = await loadTierSet(OPENING_TIER, this.props.texture, LOD_OPTIONS);
     this.openingClouds = hasClouds(this.props.texture) ? await loadCloudTier(OPENING_TIER, this.props.texture) : null;
+    this.ringSpec = ringsFor(this.props.info && this.props.info.spice_id, this.props.texture);
+    this.ringMap = this.ringSpec ? await loadRingTexture(this.props.texture).catch(() => null) : null;
 
     // Real distance from the Sun, used only by the non-Showcase brightness
     // modes. Best-effort: without it, the view stays in Showcase.
@@ -181,9 +193,13 @@ export default class SpheroidModel extends React.Component {
       dwarf_planet: this.bodyScale.max * 3.5,
       satellite: this.bodyScale.max * 5,
     }[this.bodyType] || this.bodyScale.max * 3;
+    // Back off far enough to frame a ring system too (its outer edge over the
+    // body radius, times the planet framing's own margin).
+    const ringScale = this.ringMap ? this.ringSpec.outerKm / this.props.specs.polar_radius : 1;
+    const framed = dist * Math.max(1, ringScale * 0.85);
 
     camera.up.set(0, 0, 1);
-    camera.position.set(-dist * 0.35, -dist * 0.82, dist * 0.5);
+    camera.position.set(-framed * 0.35, -framed * 0.82, framed * 0.5);
     camera.lookAt(new THREE.Vector3(0, 0, 0));
 
     return camera;
@@ -254,11 +270,47 @@ export default class SpheroidModel extends React.Component {
       this.clouds = new CloudLayer({ name, texture, under: body.mesh, initial: this.openingClouds });
       body.add(this.clouds.mesh);
     }
+    // Rings: a child of the body group (tilt, no spin), sized to the body.
+    if (this.ringMap) {
+      this.rings = new Rings({
+        map: this.ringMap,
+        spec: this.ringSpec,
+        kmToWorld: body.specs.polarRadius / this.props.specs.polar_radius,
+        eclipse: createEclipseUniforms(),
+      });
+      body.add(this.rings.mesh);
+    }
     console.log(this[_body].toString());
+
+    const light = this.getVernalEquinoxDirectionalLight();
+    if (this.rings) this.liftLightAboveRings(light, body);
 
     scene.add( this[_axesHelper] );
     scene.add( this[_body] );
-    scene.add( this.getVernalEquinoxDirectionalLight() );
+    scene.add( light );
+  }
+
+  // Tip the key light toward the (display) north pole, the side the camera
+  // looks from, so the rings' lit face is the one in view.
+  liftLightAboveRings(light, body) {
+    const pole = new THREE.Vector3(0, 1, 0).applyQuaternion(body.quaternion);
+    const e = THREE.MathUtils.degToRad(RING_LIGHT_ELEVATION_DEG);
+    const dir = light.position.clone().normalize().multiplyScalar(Math.cos(e)).addScaledVector(pole, Math.sin(e));
+    light.position.copy(dir.multiplyScalar(10));
+  }
+
+  // The planet's shadow on its rings, from a Sun far along the key light with
+  // its real angular size.
+  updateRingShadow(camera) {
+    const far = this[_body].radius * 1e4;
+    const sunAngle = SUN_RADIUS_KM / ((this.sunAu || DEFAULT_SUN_AU) * AU_KM);
+    camera.updateMatrixWorld();
+    this.rings.updateShadow({
+      sunPos: this.keyLight.position.clone().normalize().multiplyScalar(far),
+      sunRadius: far * sunAngle,
+      planet: { pos: new THREE.Vector3(), radius: this[_body].radius },
+      camera,
+    });
   }
 
   render() {
@@ -317,6 +369,7 @@ export default class SpheroidModel extends React.Component {
         this.clouds.update(px);
         this.clouds.mesh.rotation.y = this.spinRad + CloudLayer.driftRad(this.spinRad / (2 * Math.PI));
       }
+      if (this.rings) this.updateRingShadow(camera);
 
       // Render the scene/camera combination
       renderer.render(scene, camera);

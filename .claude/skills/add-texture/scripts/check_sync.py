@@ -30,7 +30,7 @@ MANIFEST_DIR = ROOT / "tools" / "textures"
 SEEDS = ROOT / "priv" / "repo" / "seeds.exs"
 
 # manifest `kind` -> the seeds / textures-schema field that should carry it
-KIND_FIELD = {"color": "map", "normal": "normal", "emissive": "emissive", "specular": "specular", "clouds": "clouds"}
+KIND_FIELD = {"color": "map", "normal": "normal", "emissive": "emissive", "specular": "specular", "clouds": "clouds", "rings": "rings"}
 # seeds helper -> a substring that must appear in the manifest entry's `source`
 HELPER_SOURCE = {
     "sss": "Solar System Scope",

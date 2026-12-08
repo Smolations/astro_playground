@@ -313,6 +313,19 @@ closer system view. One metric: a body's on-screen radius in device pixels
   a child of the body group, drifting by the same amount per showcase day. The
   map is a single real snapshot. The `clouds` setting hides it and stops its
   loading.
+- **Saturn's rings.** `three/lib/rings.js`: an annulus in the planet's
+  equator (oriented by the same tilt as the planet, no spin), textured by a
+  radial strip (the texture row's `rings` column; radii in `RINGS`,
+  calibrated against the real ring edges). Both views draw it. The lit face
+  scatters by Lommel-Seeliger, so it stays bright with the Sun low; the unlit
+  face glows only with light scattered through the ring, as tau (1 - a). The
+  planet's shadow falls on the rings through the eclipse shader, with the
+  planet as the only occluder. The rings' shadow on the planet isn't
+  modelled. The body view lifts its key light 20° above the ring plane
+  (`RING_LIGHT_ELEVATION_DEG`), because its usual light lies in the display
+  equator and would leave the rings edge-on to the Sun. `e2e/rings.json`
+  checks the plane against the IAU pole, the Sun's side against SPICE, the
+  shadow and the radial map.
 - **Shader patches** go through `three/lib/shader-patch.js`, which chains
   several patches on one material and gives each its own program-cache key
   (three keys on `onBeforeCompile`'s source by default, so one closure patched

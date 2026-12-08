@@ -15,6 +15,8 @@ defmodule AstroPlayground.Textures.Texture do
     # Earth's ocean mask (sun glint) and cloud layer (#28 item 4).
     field :specular, :string
     field :clouds, :string
+    # A ring system's radial profile (Saturn).
+    field :rings, :string
 
     # Provenance — see AddProvenanceToTextures migration.
     field :fidelity, TextureFidelityEnum
@@ -41,6 +43,7 @@ defmodule AstroPlayground.Textures.Texture do
       :normal,
       :specular,
       :clouds,
+      :rings,
       :fidelity,
       :source,
       :source_url,

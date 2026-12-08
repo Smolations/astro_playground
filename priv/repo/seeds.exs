@@ -389,7 +389,8 @@ styx = Repo.insert! %SpiceObject{ name: "Styx",
 # Sun + gas/ice giants: no surface exists to map, so these are composites.
 Seeds.Tex.sss(sol,     map: "sun_2k_color.jpg",     fidelity: :synthetic)
 Seeds.Tex.sss(jupiter, map: "jupiter_2k_color.jpg", fidelity: :synthetic)
-Seeds.Tex.sss(saturn,  map: "saturn_2k_color.jpg",  fidelity: :synthetic)
+# Saturn's rings: a radial colour + alpha profile on a flat annulus.
+Seeds.Tex.sss(saturn,  map: "saturn_2k_color.jpg", rings: "saturn_rings_2k.png", fidelity: :synthetic)
 Seeds.Tex.sss(uranus,  map: "uranus_2k_color.jpg",  fidelity: :synthetic)
 Seeds.Tex.sss(neptune, map: "neptune_2k_color.jpg", fidelity: :synthetic)
 

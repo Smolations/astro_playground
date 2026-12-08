@@ -82,7 +82,7 @@ _usgs("Hyperion", 607, "<ckan-download-url>", "hyperion_1k_color.jpg",
       "partial", "Cassini ISS"),
 ```
 
-`kind` defaults to `color`; pass `kind="normal"`/`"emissive"`/`"specular"`/`"clouds"` for other maps.
+`kind` defaults to `color`; pass `kind="normal"`/`"emissive"`/`"specular"`/`"clouds"`/`"rings"` for other maps. A `rings` map is a radial strip (inner edge on the left, alpha = coverage); its radii go in `RINGS` in `assets/js/three/lib/rings.js`, calibrated against known ring edges.
 A **normal map from a DEM** uses `_dem(...)` (TIER5): it sets `from_dem=True`
 (the tool *derives* it by elevation gradient — not a format conversion) and
 needs `radius_km` (physical slopes) and `strength` (the baked exaggeration,
@@ -129,9 +129,9 @@ Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC",
 ```
 
 The helper fills `source`/`source_url`/`license`/`attribution`/`resolution`; your
-fields override `map`/`normal`/`emissive`/`specular`/`clouds`/`fidelity`. The field must match the
+fields override `map`/`normal`/`emissive`/`specular`/`clouds`/`rings`/`fidelity`. The field must match the
 map's `kind` (color→`map:`, normal→`normal:`, emissive→`emissive:`, specular→`specular:`,
-clouds→`clouds:`).
+clouds→`clouds:`, rings→`rings:`).
 
 When the normal map comes from a different source than the colour map (a
 NASA/USGS DEM under a Solar System Scope colour map), pass `relief:` with the

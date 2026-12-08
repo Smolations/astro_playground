@@ -21,6 +21,15 @@ defmodule AstroPlaygroundWeb.Requests.TexturesTest do
     end
   end
 
+  describe "rings" do
+    test "a ring profile round-trips through the API", %{conn: conn} do
+      saturn = object(name: "Saturn", spice_id: 699, spice_name: "Saturn")
+      texture(saturn, map: "saturn_2k_color.jpg", rings: "saturn_rings_2k.png")
+      body = conn |> get("/api/objects/#{saturn.id}/textures") |> json_response(200) |> assert_spec("TexturesResponse")
+      assert [%{"rings" => "saturn_rings_2k.png"}] = body["data"]
+    end
+  end
+
   describe "/api/textures CRUD" do
     test "GET lists all textures", %{conn: conn} do
       assert %{"data" => [%{"map" => "earth_2k_color.jpg"}]} =

@@ -451,6 +451,40 @@
       return sum / (2 * half + 1) ** 2;
     },
 
+    // Mean brightness (r+g+b) of a snapshot around a point on `body`'s rings
+    // (system view): `radiusKm` from the centre, `azDeg` round the ring plane
+    // from the anti-Sun direction (0 = in the planet's shadow; positive
+    // counter-clockwise seen from the north). null if the planet is in line
+    // with the point (in front, or behind it showing through the translucent
+    // ring) or it's off screen. half: half-width of the square, px.
+    ringBrightness: (px, body, radiusKm, azDeg, half = 3) => {
+      const { model: m, camera, renderer, THREE } = h();
+      const e = entry(body);
+      if (!e.rings) throw new Error(`${body} has no rings`);
+      const c = e.orbit.positionAtEt(m.et);
+      const pole = new THREE.Vector3(0, 1, 0).applyQuaternion(e.rings.mesh.quaternion);
+      const dir = m.sunDirWorld.clone().negate();
+      dir.addScaledVector(pole, -dir.dot(pole)).normalize().applyAxisAngle(pole, (azDeg * Math.PI) / 180);
+      const p = c.clone().addScaledVector(dir, radiusKm * m.scale);
+      const ray = new THREE.Ray(camera.position.clone(), p.clone().sub(camera.position).normalize());
+      if (ray.intersectsSphere(new THREE.Sphere(c, e.worldRadius * 1.05))) return null;
+      const s = p.project(camera);
+      const gl = renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const cx = Math.round(((s.x + 1) / 2) * w);
+      const cy = Math.round(((s.y + 1) / 2) * ht);
+      if (cx - half < 0 || cy - half < 0 || cx + half >= w || cy + half >= ht) return null;
+      let sum = 0;
+      for (let y = cy - half; y <= cy + half; y++) {
+        for (let x = cx - half; x <= cx + half; x++) {
+          const k = (y * w + x) * 4;
+          sum += px[k] + px[k + 1] + px[k + 2];
+        }
+      }
+      return sum / (2 * half + 1) ** 2;
+    },
+
     // Render the view now and return its pixels (RGBA, bottom row first).
     // Keep it in a window variable; don't return it from an eval step.
     snapshot: () => {
