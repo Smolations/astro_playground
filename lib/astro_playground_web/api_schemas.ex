@@ -29,6 +29,8 @@ defmodule AstroPlaygroundWeb.Schemas do
         displacement: %Schema{type: :string, nullable: true},
         emissive: %Schema{type: :string, nullable: true},
         ambient_occlusion: %Schema{type: :string, nullable: true},
+        specular: %Schema{type: :string, nullable: true, description: "Specular mask (white = shiny, e.g. ocean), for the sun glint"},
+        clouds: %Schema{type: :string, nullable: true, description: "Cloud map (white = cloud), drawn on its own slightly larger sphere"},
         fidelity: %Schema{type: :string, enum: ["real", "partial", "synthetic"], description: "How faithful the map is to the real body"},
         source: %Schema{type: :string, nullable: true},
         source_url: %Schema{type: :string, nullable: true},
@@ -131,6 +133,7 @@ defmodule AstroPlaygroundWeb.Schemas do
             map: %Schema{type: :string, description: "Colour map filename under /images"},
             emissive: %Schema{type: :string}, normal: %Schema{type: :string}, bump: %Schema{type: :string},
             displacement: %Schema{type: :string}, ambient_occlusion: %Schema{type: :string},
+            specular: %Schema{type: :string}, clouds: %Schema{type: :string},
             fidelity: %Schema{type: :string, enum: ["real", "partial", "synthetic"]},
             source: %Schema{type: :string}, source_url: %Schema{type: :string},
             license: %Schema{type: :string}, attribution: %Schema{type: :string}, resolution: %Schema{type: :string}

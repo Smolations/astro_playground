@@ -10,6 +10,8 @@ import simSettings, { clearBaseEtPerWallSecond } from '../three/lib/sim-settings
 import { exposeForTests } from '../three/lib/test-hook';
 import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/lib/lod';
 import { get as getPref } from '../lib/preferences';
+import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
+import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
@@ -34,8 +36,9 @@ const SUN_SPICE_ID = '10';
 // Level of detail (three/lib/lod.js): the near tier's detail maps here, as
 // material slot -> texture-record field. The body view opens framed close, so
 // it loads the near tier up front (no blurry first frame) and drops tiers only
-// if you zoom out.
-const LOD_OPTIONS = { detail: { normalMap: 'normal', displacementMap: 'displacement' } };
+// if you zoom out. The ocean mask rides in the roughness slot
+// (three/lib/ocean-glint.js).
+const LOD_OPTIONS = { detail: { normalMap: 'normal', displacementMap: 'displacement', roughnessMap: 'specular' } };
 const OPENING_TIER = 'near';
 
 const _axesHelper = Symbol('axesHelper');
@@ -100,11 +103,13 @@ export default class SpheroidModel extends React.Component {
   componentWillUnmount() {
     this.unmounted = true;
     if (this.lod) this.lod.dispose();
+    if (this.clouds) this.clouds.dispose();
   }
 
-  // True when the body shows the level of detail its size calls for.
+  // True when the body (and its cloud layer) shows the level of detail its
+  // size calls for.
   lodSettled() {
-    return !this.lod || this.lod.settled;
+    return (!this.lod || this.lod.settled) && (!this.clouds || this.clouds.lod.settled);
   }
 
   async componentDidMount() {
@@ -117,6 +122,7 @@ export default class SpheroidModel extends React.Component {
     // Texture images are optional; a body with no (or a missing) map simply
     // renders as a bland sphere. Failed loads are left out, never fatal.
     this.openingSet = await loadTierSet(OPENING_TIER, this.props.texture, LOD_OPTIONS);
+    this.openingClouds = hasClouds(this.props.texture) ? await loadCloudTier(OPENING_TIER, this.props.texture) : null;
 
     // Real distance from the Sun, used only by the non-Showcase brightness
     // modes. Best-effort: without it, the view stays in Showcase.
@@ -231,14 +237,23 @@ export default class SpheroidModel extends React.Component {
     this[_body] = this.getBody();
     this.applyDisplayTilt(this[_body]);
     const body = this[_body];
+    const { texture } = this.props;
+    const name = this.props.info && this.props.info.name;
+    this.glint = texture && texture.specular ? applyOceanGlint(body.mesh.material) : null;
     this.lod = new BodyLod({
-      name: this.props.info && this.props.info.name,
-      texture: this.props.texture,
+      name,
+      texture,
       mesh: body.mesh,
       makeGeometry: (segments) => body.makeGeometry(segments),
+      placeholders: this.glint ? { roughnessMap: NO_OCEAN } : {},
       initial: { tier: OPENING_TIER, set: this.openingSet },
       ...LOD_OPTIONS,
     });
+    // Cloud layer (Earth): a child of the body group, so it shares the tilt.
+    if (this.openingClouds) {
+      this.clouds = new CloudLayer({ name, texture, under: body.mesh, initial: this.openingClouds });
+      body.add(this.clouds.mesh);
+    }
     console.log(this[_body].toString());
 
     scene.add( this[_axesHelper] );
@@ -292,8 +307,16 @@ export default class SpheroidModel extends React.Component {
       }
 
       controls.update();
-      this.lod.update(projectedRadiusPx(this[_body].radius, bodyCentre, camera, renderer.domElement.height));
+      const px = projectedRadiusPx(this[_body].radius, bodyCentre, camera, renderer.domElement.height);
+      this.lod.update(px);
       this[_body].mesh.material.normalScale.setScalar(getPref('relief_strength'));
+      if (this.glint) updateOceanGlint(this.glint);
+      if (this.clouds) {
+        // The showcase spin is one "day" per revolution; the clouds drift
+        // east by their daily amount on top of it.
+        this.clouds.update(px);
+        this.clouds.mesh.rotation.y = this.spinRad + CloudLayer.driftRad(this.spinRad / (2 * Math.PI));
+      }
 
       // Render the scene/camera combination
       renderer.render(scene, camera);

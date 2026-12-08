@@ -118,7 +118,8 @@
   // with the Sun light hidden, and sample surface points: Fibonacci-sphere
   // normals on the visible face (away from the limb), each with its pixel
   // brightness (r+g+b) and dot with the Sun direction. Follows the body and
-  // pauses the clock first. Options: hideAmbient, noReflected (zero
+  // pauses the clock first. It measures the ground, so a cloud layer is hidden
+  // for the sampled frame. Options: hideAmbient, noReflected (zero
   // moonlight/earthshine for this one frame).
   const sampleSurface = async (body, place, { hideAmbient = false, noReflected = false } = {}) => {
     const { model: m, camera, controls, renderer, scene, THREE } = h();
@@ -141,7 +142,10 @@
     const refl = e.lighting && e.lighting.uReflColor.value;
     const saved = refl && refl.clone();
     if (noReflected && refl) refl.setRGB(0, 0, 0);
+    const cloudsShown = e.clouds && e.clouds.mesh.visible;
+    if (e.clouds) e.clouds.mesh.visible = false;
     renderer.render(scene, camera);
+    if (e.clouds) e.clouds.mesh.visible = cloudsShown;
     if (saved) refl.copy(saved);
     const gl = renderer.getContext();
     const w = gl.drawingBufferWidth;
@@ -195,11 +199,30 @@
         map: src,
         nightLights: !!(night && night.image && night.image.src),
         normalMap: !!lod.mesh.material.normalMap,
+        oceanMask: !!(lod.mesh.material.roughnessMap && lod.mesh.material.roughnessMap.image && lod.mesh.material.roughnessMap.image.src),
       };
     },
 
-    // Bodies whose shown tier doesn't fit their on-screen size, given the
-    // thresholds, the 0.8 hysteresis band and the tier cap. [] when all fit.
+    // Cloud layer of `body` (system view; omit it in the body view): tier,
+    // the cloud map in use, whether it's drawn, and its drift against the
+    // body's surface (deg, about the pole; 0..360).
+    clouds: (body) => {
+      const { model: m, THREE } = h();
+      const owner = body ? entry(body) : m;
+      const c = owner.clouds;
+      if (!c) return null;
+      const a = c.mesh.material.alphaMap;
+      const src = a && a.image ? new URL(a.image.currentSrc || a.image.src).pathname : null;
+      const surface = body ? owner.mesh.quaternion : c.under.quaternion;
+      const rel = surface.clone().invert().multiply(c.mesh.quaternion);
+      const x = new THREE.Vector3(1, 0, 0).applyQuaternion(rel);
+      const drift = ((Math.atan2(-x.z, x.x) * DEG) % 360 + 360) % 360;
+      return { tier: c.lod.tier, map: src, visible: c.mesh.visible, segments: c.lod.segments, drift };
+    },
+
+    // Bodies (and cloud layers) whose shown tier doesn't fit their on-screen
+    // size, given the thresholds, the 0.8 hysteresis band and the tier cap.
+    // [] when all fit. Hidden layers are left out.
     lodMismatches: () => {
       const p = window.__astroPrefs;
       const mid = p.get('lod_mid_px');
@@ -210,8 +233,9 @@
         const hi = [mid, near, Infinity][tier];
         return px >= lo && (px < hi || tier === cap);
       };
-      const m = h().model;
-      return (m.orbits ? m.orbits.map((e) => e.lod) : [m.lod])
+      // A hidden layer (clouds switched off) isn't driven, so it's skipped.
+      return h().lod.bodies()
+        .filter((l) => l.mesh.visible)
         .filter((l) => !fits(['far', 'mid', 'near'].indexOf(l.tier), l.px))
         .map((l) => `${l.name}: ${l.tier} at ${l.px.toFixed(1)} px`);
     },
@@ -405,6 +429,25 @@
       const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
       gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
       return px;
+    },
+
+    // Mean brightness (r+g+b, 0–765) of a snapshot: over the whole frame, or
+    // over the square of half-width `half` px at the centre of the view.
+    brightness: (px, half = null) => {
+      const gl = h().renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const [x0, x1, y0, y1] = half == null
+        ? [0, w, 0, ht]
+        : [w / 2 - half, w / 2 + half, ht / 2 - half, ht / 2 + half].map(Math.round);
+      let sum = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const k = (y * w + x) * 4;
+          sum += px[k] + px[k + 1] + px[k + 2];
+        }
+      }
+      return sum / ((x1 - x0) * (y1 - y0));
     },
 
     // Mean absolute difference per channel between two snapshots (0–255).

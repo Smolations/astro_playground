@@ -5,7 +5,8 @@
 //
 //   far   64 px colour thumbnail (lod/64/), low-poly sphere
 //   mid   512 px colour map (lod/512/), medium sphere
-//   near  the full map plus detail maps (night lights, normal map), full sphere
+//   near  the full map plus detail maps (night lights, normal map, ocean
+//         mask), full sphere
 //
 // A body promotes when its radius reaches a tier's threshold and drops back
 // only below HYSTERESIS × that threshold, so it doesn't flicker at a boundary.
@@ -111,12 +112,13 @@ export const lodMonitor = {
 // --- one body ---
 
 // The textures a tier loads: slot -> candidate URLs, first that loads wins.
-// `detail` maps the near tier's extra material slots to texture-record fields.
-function tierAssets(tier, texture, detail) {
+// The record's `map` goes in `mapSlot` (`map`, or `alphaMap` for a cloud
+// layer); `detail` maps the near tier's extra material slots to record fields.
+function tierAssets(tier, texture, detail, mapSlot) {
   if (!texture || !texture.map) return {};
   const full = `/images/${texture.map}`;
-  if (tier !== 'near') return { map: [`/images/lod/${VARIANT_WIDTH[tier]}/${texture.map}`, full] };
-  const assets = { map: [full] };
+  if (tier !== 'near') return { [mapSlot]: [`/images/lod/${VARIANT_WIDTH[tier]}/${texture.map}`, full] };
+  const assets = { [mapSlot]: [full] };
   Object.entries(detail).forEach(([slot, field]) => {
     if (texture[field]) assets[slot] = [`/images/${texture[field]}`];
   });
@@ -125,9 +127,9 @@ function tierAssets(tier, texture, detail) {
 
 // Load a tier's textures: resolves { slot: { url, texture } }, holding a cache
 // reference to each until released. Slots that fail to load are left out.
-export async function loadTierSet(tier, texture, { detail = {}, srgb = [] } = {}) {
+export async function loadTierSet(tier, texture, { detail = {}, srgb = [], mapSlot = 'map' } = {}) {
   const pairs = await Promise.all(
-    Object.entries(tierAssets(tier, texture, detail)).map(async ([slot, urls]) => [slot, await acquireFirst(urls)])
+    Object.entries(tierAssets(tier, texture, detail, mapSlot)).map(async ([slot, urls]) => [slot, await acquireFirst(urls)])
   );
   const set = {};
   pairs.forEach(([slot, got]) => {
@@ -144,15 +146,19 @@ export class BodyLod {
   // name           label for the overlay and tests
   // texture        the body's texture record from the API (or null)
   // mesh           the body's mesh; its material and geometry get swapped
-  // makeGeometry   (segments) => a new geometry for this body
+  // makeGeometry   (segments) => a new geometry for this body; without it the
+  //                mesh's geometry is left alone (a cloud layer borrows its body's)
   // detail         near-tier detail maps, { materialSlot: textureField }
   // placeholders   slot -> texture to use when the tier has none (e.g. a black
   //                night-lights map, so the material's shader never changes)
   // srgb           slots holding sRGB-encoded data (night lights)
+  // mapSlot        the material slot for the record's `map` (default `map`)
   // initial        { tier, set } from loadTierSet, shown at once, so a view
   //                opens textured; without it the body starts bare
-  constructor({ name, texture, mesh, makeGeometry, detail = {}, placeholders = {}, srgb = [], initial = null }) {
-    Object.assign(this, { name, texture, mesh, makeGeometry, detail, placeholders, srgb });
+  constructor({
+    name, texture, mesh, makeGeometry = null, detail = {}, placeholders = {}, srgb = [], mapSlot = 'map', initial = null,
+  }) {
+    Object.assign(this, { name, texture, mesh, makeGeometry, detail, placeholders, srgb, mapSlot });
     this.tier = null; // what's shown
     this.want = null; // what the last update asked for
     this.px = 0;
@@ -206,7 +212,7 @@ export class BodyLod {
   // Show `tier`: each slot takes the best texture loaded at or below it.
   apply(tier) {
     const material = this.mesh.material;
-    const slots = new Set(['map', ...Object.keys(this.detail), ...Object.keys(this.placeholders)]);
+    const slots = new Set([this.mapSlot, ...Object.keys(this.detail), ...Object.keys(this.placeholders)]);
     let changed = false;
     slots.forEach((slot) => {
       let tex = null;
@@ -230,13 +236,14 @@ export class BodyLod {
   }
 
   setGeometry(segments) {
+    this.segments = segments;
+    if (!this.makeGeometry) return;
     let g = this.geometries.get(segments);
     if (!g) {
       g = this.makeGeometry(segments);
       this.geometries.set(segments, g);
     }
     this.mesh.geometry = g;
-    this.segments = segments;
     // Keep only the geometries a tier currently uses.
     const inUse = new Set(TIERS.map((t) => getPref(`lod_segments_${t}`)));
     this.geometries.forEach((geom, seg) => {

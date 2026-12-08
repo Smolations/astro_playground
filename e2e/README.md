@@ -22,6 +22,7 @@ run's output dir (`tmp/e2e/<stamp>/FAIL-*.png`).
 | `moonlight.json` | Moonlight on Earth and earthshine on the Moon at 2026 full, quarter and new moons. The phase matches the Lambert phase of SPICE's geometry, the direction matches SPICE to 0.5°, a quarter is about 1/π of full, and pixels show only the night hemisphere facing the source is lit. |
 | `preferences.json` | The Settings dialog lists every setting in the defaults file's order. Its changes reach the scene, the time slider and the lil-gui panel at once, and they're saved on the server: a reload with an empty localStorage restores them. Also covers export, reset, all-or-nothing import, and migrating the pre-#30 localStorage keys. |
 | `lod.json` | Level of detail: each body's tier fits its on-screen size (thumbnail far, 512 px mid, full map plus night lights and normal map near), hysteresis holds at both boundaries, a drop frees the near textures, and the tier cap and segment settings apply live. Terrain relief reaches both views and measurably changes the picture. Both views, the overlay, and leaving a view inside the app (its render loop stops and its textures are freed). |
+| `surface.json` | Earth's ocean glint and clouds, in both views. The glint brightens the sea under the Sun and leaves land alone. The clouds follow level of detail at every tier and drift 10°/day east of the ground. They brighten the day side, are moonlit at full moon, and add no light at new moon. The Clouds setting hides them and stops their loading. |
 | `controls.json` | Focus frames at 4.5 radii and the zoom cap stops at 3. Now moves the clock to the real time, with correct lighting and a trail that doesn't cut a chord across the jump. The night-lights factor is 0 in daylight and 1 at night, measured from pixels. |
 
 The API contract is covered by the backend suite (#33), not here.
@@ -49,9 +50,11 @@ Assertions evaluate JavaScript in the page and compare the result with
 `probe.*` (`scripts/render/page-helpers.js`) does the measuring: `pin(utc)`,
 `pinSpin(rad)`, `look(body, from)`, `subsolarError`, `subPointError`, `light()`,
 `framing()`, `trail(name)`, `nightLights()`, `reflectedVsSpice`, `reflectedSplit`, `nonEmpty()`, `bodiesOk()`, `etOf(utc)`,
-`etOffsetFromNow()`, `utcIn(days)`, `lod(body)`, `lodMismatches()`,
-`lodSettle()`, `settle()`, `lookAtPoint(body, lat, lon, radii)`, `snapshot()`,
-`meanDiff(a, b)`. It reads the live view through `window.__astro`, a dev-only
+`etOffsetFromNow()`, `utcIn(days)`, `lod(body)`, `clouds(body)`,
+`lodMismatches()`, `lodSettle()`, `settle()`,
+`lookAtPoint(body, lat, lon, radii)`, `snapshot()`, `meanDiff(a, b)`,
+`brightness(snapshot, half)`. The surface samplers (`nightLights`,
+`reflectedSplit`) hide a cloud layer for the frame they read. It reads the live view through `window.__astro`, a dev-only
 test seam (`assets/js/three/lib/test-hook.js`) that holds the view's model,
 scene, camera, controls, renderer, gui, THREE and `lod` (the level-of-detail
 monitor).

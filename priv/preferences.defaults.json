@@ -48,8 +48,25 @@
       "max": 3,
       "step": 0.1,
       "label": "Terrain relief",
-      "group": "Lighting",
+      "group": "Surface",
       "help": "Strength of the terrain shading from a body's normal map (Earth, Charon), near tier only. 1 is the map as made; above 1 exaggerates mountains so they read on small screens; 0 turns it off. It shows most in low light near the terminator."
+    },
+    "ocean_glint": {
+      "type": "number",
+      "default": 0.8,
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "label": "Ocean glint",
+      "group": "Surface",
+      "help": "The Sun's reflection off open water (Earth), near tier only. 0 leaves the sea as matte as land; 1 is a small, hot glint. It shows on the day side, strongest where the sea faces halfway between you and the Sun."
+    },
+    "clouds": {
+      "type": "boolean",
+      "default": true,
+      "label": "Clouds",
+      "group": "Surface",
+      "help": "Earth's cloud layer: a real satellite snapshot (not the clouds at the time shown), drifting slowly east against the ground. Lit by the Sun and, at night, by the Moon; it hides the city lights beneath it."
     },
     "lod_mid_px": {
       "type": "number",

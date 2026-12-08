@@ -24,6 +24,7 @@
         "Lit from the left (the fixed key light); the right side falls into shadow with a soft terminator.",
         "No texture seam, pinch at the poles, or stretching.",
         "Spin pinned at 0: North America faces the camera, with the Pacific on the left.",
+        "Clouds over the globe (white swirls, sitting on the surface, no halo beyond a thin rim at the limb), and a soft sunglint patch on the Pacific toward the left. No glint on land.",
         "Badge: Real imagery."
       ]
     },

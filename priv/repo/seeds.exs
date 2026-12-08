@@ -346,8 +346,11 @@ Seeds.Tex.sss(mercury, map: "mercury_2k_color.jpg", fidelity: :real)
 Seeds.Tex.sss(venus,   map: "venus_2k_color.jpg",   fidelity: :real)
 # Earth's night-lights map is the emissive layer; the system view shows it only
 # on the side facing away from the Sun (see BarycenterModel day/night blend).
+# The specular map (ocean mask) drives the sun glint, and the cloud map is drawn
+# on its own sphere (#28 item 4).
 Seeds.Tex.sss(earth,   map: "earth_daymap_2k_color.jpg", normal: "earth_2k_normal.png",
-  emissive: "earth_nightmap_2k.jpg", fidelity: :real)
+  emissive: "earth_nightmap_2k.jpg", specular: "earth_specular_2k.png",
+  clouds: "earth_clouds_2k.jpg", fidelity: :real)
 Seeds.Tex.sss(luna,    map: "moon_2k_color.jpg",    fidelity: :real)
 Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg",    fidelity: :real)
 

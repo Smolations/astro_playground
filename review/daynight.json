@@ -1,5 +1,5 @@
 {
-  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically. The final shot shows terrain relief at 3x (the Terrain relief setting) over the Himalayas at sunrise.",
+  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically. Then terrain relief at 3x (the Terrain relief setting) over the Himalayas at sunrise, clouds off. The last two cover Earth's ocean glint and clouds (#28 item 4); e2e/surface.json proves them numerically.",
   "tags": [
     "daynight",
     "system",
@@ -226,6 +226,7 @@
       ],
       "check": [
         "Full moon. Earth's whole night disc is moonlit: the ocean is a dim blue, and land and snow (North America, Alaska) are faintly legible.",
+        "Clouds on the night side are moonlit grey, dimmer than any daylit cloud, and they hide the city lights beneath them.",
         "It's still unmistakably night: the city lights dominate and nothing looks like daylight or dusk.",
         "Clearly brighter than the new-moon shot below."
       ]
@@ -271,6 +272,7 @@
       ],
       "check": [
         "New moon. No moonlight: the ocean is near black and land shows only through its city lights.",
+        "Clouds are not lit: at most faint grey wisps, visible mainly where they blot out city lights.",
         "Noticeably darker than the full-moon shot, but the disc edge and continents near the city lights still read faintly (the ambient floor)."
       ]
     },
@@ -323,7 +325,7 @@
       "eval": "probe.pin('2026-01-20T01:50:00')"
     },
     {
-      "eval": "__astroPrefs.set('relief_strength', 3)"
+      "eval": "(__astroPrefs.set('relief_strength', 3), __astroPrefs.set('clouds', false))"
     },
     {
       "eval": "probe.lookAtPoint('Earth', 30, 86, 3)"
@@ -343,7 +345,44 @@
       ]
     },
     {
-      "eval": "__astroPrefs.set('relief_strength', 1)"
+      "eval": "(__astroPrefs.set('relief_strength', 1), __astroPrefs.set('clouds', true))"
+    },
+    {
+      "eval": "probe.pin('2026-01-01T00:00:00')"
+    },
+    {
+      "eval": "probe.look('Earth', 'sun', 4.5)"
+    },
+    {
+      "shot": "earth-glint-pacific",
+      "clip": [
+        500,
+        500,
+        600,
+        600
+      ],
+      "check": [
+        "Seen from the Sun over the Pacific (#28 item 4): a soft, bright sunglint patch at the centre of the disc, on open water. A patch, not a hard pinpoint.",
+        "Land (Australia, New Zealand) is as matte as before: no sheen on it, even near the glint.",
+        "Clouds are real-looking white swirls (cyclones, frontal bands), brightest at the centre and softening toward the limb. No seam at the date line or speckle at the edges of cloud."
+      ]
+    },
+    {
+      "eval": "probe.lookAtPoint('Earth', 15, -110, 3.2)"
+    },
+    {
+      "shot": "earth-clouds-terminator",
+      "clip": [
+        400,
+        400,
+        800,
+        800
+      ],
+      "check": [
+        "Clouds across the terminator: daylit clouds are white; past the terminator they fade to dark with the ground beneath, through the same twilight band. No lit cloud floating in the night.",
+        "The cloud shell sits on the surface: no gap or halo at the limb beyond a thin rim, and no z-fighting or flicker patterns where clouds thin out.",
+        "City lights on the night side show between clouds and are hidden under them."
+      ]
     }
   ]
 }

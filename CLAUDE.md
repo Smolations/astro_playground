@@ -250,7 +250,7 @@ closer system view. One metric: a body's on-screen radius in device pixels
 |---|---|---|---|
 | far | 0 px | 64 px thumbnail (`images/lod/64/`) | 16 segments |
 | mid | 12 px | 512 px (`images/lod/512/`) | 32 |
-| near | 96 px | full map + detail maps (night lights, normal map) | 64 |
+| near | 96 px | full map + detail maps (night lights, normal map, ocean mask) | 64 |
 
 - **Hysteresis.** A body promotes at a threshold and drops only below 0.8×
   it. 96 px for near is deliberately below 128 px, where a 512 px map runs out
@@ -270,11 +270,32 @@ closer system view. One metric: a body's on-screen radius in device pixels
   strength is the `relief_strength` setting (0–3, default 1), applied each
   frame in both views. At the closest zoom, 1 is subtle; 2–3 make mountains
   read on a phone.
+- **Ocean glint (#28 item 4).** Earth's specular map (white = water) rides in
+  the roughness slot, near tier only (`three/lib/ocean-glint.js`): a shader
+  patch mixes the material's roughness (land, matte) with a smoother water
+  value from the `ocean_glint` setting (0–1, default 0.8 ≈ roughness 0.36), so
+  the Sun leaves a soft patch on the sea and none on land. Below near the slot
+  holds a black 1×1 (`NO_OCEAN`).
+- **Clouds (#28 item 4).** `three/lib/cloud-layer.js`: a shell at 1.008× the
+  body's radius that borrows the body's current sphere, with the cloud map as
+  `alphaMap`. It has its own `BodyLod` ("Earth (clouds)", `mapSlot:
+  'alphaMap'`, every tier, so clouds never pop in) driven by the body's px. In
+  the system view it shares Earth's day/night uniforms (dark at night, moonlit
+  at full moon, hides city lights) and drifts east at
+  `CLOUD_DRIFT_DEG_PER_DAY` (10) on the ephemeris clock; in the body view it's
+  a child of the body group, drifting by the same amount per showcase day. The
+  map is a single real snapshot. The `clouds` setting hides it and stops its
+  loading.
+- **Shader patches** go through `three/lib/shader-patch.js`, which chains
+  several patches on one material and gives each its own program-cache key
+  (three keys on `onBeforeCompile`'s source by default, so one closure patched
+  with different options could share a wrong program). The day/night patch
+  is `three/lib/body-lighting.js`.
 - **Settings.** The thresholds, the tier cap (`lod_max_tier`), the segments per
   tier and the overlay (`lod_overlay`: per-body tier/px/segments, frame time and
   estimated texture memory, bottom-right) are all settings, read live.
-- **Variants.** `tools/textures/variants.py` builds them from the colour maps on
-  disk (no network). It runs at the end of every texture fetch, or on its own
+- **Variants.** `tools/textures/variants.py` builds them from the colour and
+  cloud maps on disk (no network). It runs at the end of every texture fetch, or on its own
   with `docker compose run --rm textures --variants`. A missing variant falls
   back to the full map.
 

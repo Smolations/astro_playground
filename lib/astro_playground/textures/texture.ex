@@ -12,6 +12,9 @@ defmodule AstroPlayground.Textures.Texture do
     field :emissive, :string
     field :map, :string
     field :normal, :string
+    # Earth's ocean mask (sun glint) and cloud layer (#28 item 4).
+    field :specular, :string
+    field :clouds, :string
 
     # Provenance — see AddProvenanceToTextures migration.
     field :fidelity, TextureFidelityEnum
@@ -36,6 +39,8 @@ defmodule AstroPlayground.Textures.Texture do
       :emissive,
       :map,
       :normal,
+      :specular,
+      :clouds,
       :fidelity,
       :source,
       :source_url,

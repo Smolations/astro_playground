@@ -81,7 +81,7 @@ _usgs("Hyperion", 607, "<ckan-download-url>", "hyperion_1k_color.jpg",
       "partial", "Cassini ISS"),
 ```
 
-`kind` defaults to `color`; pass `kind="normal"`/`"emissive"` for other maps.
+`kind` defaults to `color`; pass `kind="normal"`/`"emissive"`/`"specular"`/`"clouds"` for other maps.
 A **normal map from a DEM** needs `from_dem=True` (the tool *derives* it by
 elevation gradient — not a format conversion). Normal maps must end `.png`
 (JPEG artifacts corrupt the encoded vectors); color maps are `.jpg`.
@@ -118,8 +118,9 @@ Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC",
 ```
 
 The helper fills `source`/`source_url`/`license`/`attribution`/`resolution`; your
-fields override `map`/`normal`/`emissive`/`fidelity`. The field must match the
-map's `kind` (color→`map:`, normal→`normal:`, emissive→`emissive:`).
+fields override `map`/`normal`/`emissive`/`specular`/`clouds`/`fidelity`. The field must match the
+map's `kind` (color→`map:`, normal→`normal:`, emissive→`emissive:`, specular→`specular:`,
+clouds→`clouds:`).
 
 ## Step 5 — Document in BODIES.md
 
