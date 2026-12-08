@@ -1,5 +1,5 @@
 {
-  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically. Then terrain relief at 3x (the Terrain relief setting) over the Himalayas at sunrise, clouds off. The last two cover Earth's ocean glint and clouds (#28 item 4); e2e/surface.json proves them numerically.",
+  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically. Then terrain relief at 3x (the Terrain relief setting) over the Himalayas at sunrise, clouds off. Then Earth's ocean glint and clouds (#28 item 4; e2e/surface.json proves them numerically), and last the 2026 eclipses (#28 item 3; e2e/eclipses.json checks them against SPICE).",
   "tags": [
     "daynight",
     "system",
@@ -382,6 +382,64 @@
         "Clouds across the terminator: daylit clouds are white; past the terminator they fade to dark with the ground beneath, through the same twilight band. No lit cloud floating in the night.",
         "The cloud shell sits on the surface: no gap or halo at the limb beyond a thin rim, and no z-fighting or flicker patterns where clouds thin out.",
         "City lights on the night side show between clouds and are hidden under them."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-08-12T17:46:40')"
+    },
+    {
+      "eval": "probe.shadowAxis('2026-08-12T17:46:40').then(a => probe.lookAtPoint('Earth', a.lat, a.lon, 3))"
+    },
+    {
+      "shot": "eclipse-solar-2026-08-12",
+      "clip": [
+        400,
+        400,
+        800,
+        800
+      ],
+      "check": [
+        "Total solar eclipse, 2026-08-12 17:46 UTC, centred on the shadow axis just west of Iceland: a small dark core (the umbra) inside a broad, soft-edged darkening (the penumbra) thousands of km across.",
+        "The shadow is stretched along the direction away from the Sun (the Sun is only ~25\u00b0 up there), with no hard rim, banding or polygon edges.",
+        "City lights may show in the deepest shadow; the clouds over the shadow are darkened like the ground."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-03-03T10:30:00')"
+    },
+    {
+      "eval": "probe.look('Luna', 'Earth', 3.2)"
+    },
+    {
+      "shot": "eclipse-lunar-partial-2026-03-03",
+      "clip": [
+        400,
+        400,
+        800,
+        800
+      ],
+      "check": [
+        "Lunar eclipse, partial phase (10:30 UTC, half an hour before totality): Earth's umbra covers part of the full Moon with a curved edge, a large circle's arc.",
+        "Inside the edge the Moon is dark red-brown; outside it is grey and dimmed toward the edge (the penumbra), not a hard line."
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-03-03T11:34:20')"
+    },
+    {
+      "eval": "probe.look('Luna', 'Earth', 3.2)"
+    },
+    {
+      "shot": "eclipse-lunar-total-2026-03-03",
+      "clip": [
+        400,
+        400,
+        800,
+        800
+      ],
+      "check": [
+        "Totality (11:34 UTC): the whole Moon is a dull copper red, maria still legible, far dimmer than a full Moon (the Eclipsed Moon glow setting; real is dimmer still).",
+        "No grey sunlit sliver anywhere on the disc; one side may be slightly brighter (the Moon is off-centre in the umbra)."
       ]
     }
   ]

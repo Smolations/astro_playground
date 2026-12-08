@@ -16,6 +16,7 @@ import * as THREE from 'three';
 
 import { BodyLod, loadTierSet } from './lod';
 import applyBodyLighting from './body-lighting';
+import { applyEclipses } from './eclipses';
 import { get as getPref } from '../../lib/preferences';
 
 // Shell radius / body radius. Real cloud tops are ~10 km up (1.0016 for
@@ -43,7 +44,9 @@ export default class CloudLayer {
   // under     the body's mesh: the shell copies its geometry
   // initial   from loadCloudTier, so the layer opens textured
   // lighting  options for applyBodyLighting ({ reflected, uniforms }), or null
-  constructor({ name, texture, under, initial = null, lighting = null }) {
+  // eclipse   the body's eclipse uniforms (eclipses.js), so shadows fall on
+  //           the clouds too; or null
+  constructor({ name, texture, under, initial = null, lighting = null, eclipse = null }) {
     this.under = under;
     this.material = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -53,6 +56,7 @@ export default class CloudLayer {
       depthWrite: false,
     });
     if (lighting) applyBodyLighting(this.material, lighting);
+    if (eclipse) applyEclipses(this.material, eclipse);
     this.mesh = new THREE.Mesh(under.geometry, this.material);
     this.mesh.scale.setScalar(CLOUD_ALTITUDE);
     this.mesh.visible = false;

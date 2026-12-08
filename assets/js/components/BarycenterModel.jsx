@@ -12,6 +12,9 @@ import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/li
 import applyBodyLighting, { NO_LIGHTS } from '../three/lib/body-lighting';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
+import {
+  SUN_RADIUS_KM, applyEclipses, createEclipseUniforms, pickOccluders, sunVisibility, updateEclipseUniforms,
+} from '../three/lib/eclipses';
 
 const DEFAULT_START_UTC = '2026-01-01T00:00:00';
 // NAIF id for the Sun — fetched as an extra trajectory to drive real lighting.
@@ -435,6 +438,9 @@ export default class BarycenterModel extends React.Component {
       const lighting =
         nightLights || reflected ? applyBodyLighting(material, { nightLights, reflected: !!reflected }) : null;
       const glint = body.texture && body.texture.specular ? applyOceanGlint(material) : null;
+      // Eclipses need the real Sun (not the Solar System view's fixed key light).
+      const eclipse = this.sunSamples ? createEclipseUniforms() : null;
+      if (eclipse) applyEclipses(material, eclipse);
 
       // Maps and sphere detail follow the body's size on screen.
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
@@ -456,6 +462,7 @@ export default class BarycenterModel extends React.Component {
             under: mesh,
             initial: cloudsFar,
             lighting: lighting ? { reflected: !!reflected, uniforms: lighting } : null,
+            eclipse,
           })
         : null;
 
@@ -493,7 +500,9 @@ export default class BarycenterModel extends React.Component {
       scene.add(locator.object3d);
 
       return {
-        orbit, mesh, lod, clouds, glint, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
+        orbit, mesh, lod, clouds, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
+        naifId: Number(body.spice_id),
+        occluders: [],
       };
     });
 
@@ -612,6 +621,28 @@ export default class BarycenterModel extends React.Component {
     e.lighting.uReflColor.value.set(e.reflected.color).multiplyScalar(e.reflectedGain * phase * this.sunFactor);
     _reflView.copy(toTarget).negate().normalize().transformDirection(camera.matrixWorldInverse);
     e.lighting.uReflDirView.value.copy(_reflView);
+  }
+
+  // Eclipses: for each body, the bodies whose shadow can reach it this frame
+  // (usually none), handed to its shader in view space. Radii and positions
+  // are the true ones (the scene is true scale; see eclipses.js).
+  updateEclipses(camera) {
+    camera.updateMatrixWorld();
+    const sunPos = this.sunOrbit.positionAtEt(this.et);
+    const sunRadius = SUN_RADIUS_KM * this.scale;
+    const bodies = this.orbits.map((e) => ({ entry: e, pos: e.mesh.position, radius: e.worldRadius, naifId: e.naifId }));
+    bodies.forEach(({ entry: e }) => {
+      const others = bodies.filter((b) => b.entry !== e);
+      e.occluders = pickOccluders(e.mesh.position, e.worldRadius, others, sunPos, sunRadius);
+      updateEclipseUniforms(e.eclipse, { sunPos, sunRadius, occluders: e.occluders, camera });
+    });
+  }
+
+  // Fraction of the Sun visible from a world point on body `e`, with the
+  // occluders picked this frame (the CPU mirror of the shader; for tests).
+  sunVisibilityAt(e, worldPoint) {
+    const sunPos = this.sunOrbit.positionAtEt(this.et);
+    return sunVisibility(worldPoint, sunPos, SUN_RADIUS_KM * this.scale, e.occluders);
   }
 
   // Begin a dolly that frames the followed body. No-op when following the
@@ -760,6 +791,7 @@ export default class BarycenterModel extends React.Component {
           if (e.reflected) this.updateReflectedLight(e, camera);
         });
       }
+      if (this.sunOrbit) this.updateEclipses(camera);
 
       renderer.render(scene, camera);
       requestAnimationFrame(render);

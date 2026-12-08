@@ -450,6 +450,79 @@
       return sum / ((x1 - x0) * (y1 - y0));
     },
 
+    // Mean of each channel [r, g, b] (0–255) of a snapshot: over the whole
+    // frame, or over the centre square of half-width `half` px.
+    channels: (px, half = null) => {
+      const gl = h().renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const ht = gl.drawingBufferHeight;
+      const [x0, x1, y0, y1] = half == null
+        ? [0, w, 0, ht]
+        : [w / 2 - half, w / 2 + half, ht / 2 - half, ht / 2 + half].map(Math.round);
+      const sum = [0, 0, 0];
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const k = (y * w + x) * 4;
+          sum[0] += px[k]; sum[1] += px[k + 1]; sum[2] += px[k + 2];
+        }
+      }
+      const n = (x1 - x0) * (y1 - y0);
+      return sum.map((s) => s / n);
+    },
+
+    // Names of the bodies shadowing `body` this frame (eclipses, #28 item 3).
+    occluders: (body) => entry(body).occluders.map((o) => o.entry.body.name),
+
+    // Where SPICE puts the axis of `occluderId`'s shadow on `targetId` (the
+    // line from the Sun's centre through the occluder's), as lat/lon in the
+    // target's body-fixed `frame`; null if the axis misses. `radiusKm` is the
+    // target's radius.
+    shadowAxis: async (utc, targetId = '399', occluderId = '301', frame = 'IAU_EARTH', radiusKm = 6371) => {
+      const sun = await post('/api/get_state', { date: utc, target: '10', observer: targetId, frame });
+      const occ = await post('/api/get_state', { date: utc, target: occluderId, observer: targetId, frame });
+      const { THREE } = h();
+      const s = new THREE.Vector3(sun.x, sun.y, sun.z);
+      const o = new THREE.Vector3(occ.x, occ.y, occ.z);
+      const d = o.clone().sub(s).normalize();
+      const b = o.dot(d);
+      const disc = b * b - (o.lengthSq() - radiusKm * radiusKm);
+      if (disc < 0) return null;
+      const p = o.clone().addScaledVector(d, -b - Math.sqrt(disc));
+      return lonLat(p.x, p.y, p.z);
+    },
+
+    // Fraction of the Sun visible from the surface of `body` at lat/lon, from
+    // the scene's geometry (the CPU mirror of the eclipse shader).
+    sunVisibilityAt: (body, lat, lon) => {
+      const { model: m, THREE } = h();
+      const e = entry(body);
+      const r = Math.PI / 180;
+      const p = new THREE.Vector3(
+        Math.cos(lat * r) * Math.cos(lon * r),
+        Math.sin(lat * r),
+        -Math.cos(lat * r) * Math.sin(lon * r)
+      ).applyQuaternion(e.mesh.quaternion).multiplyScalar(e.worldRadius).add(e.mesh.position);
+      return m.sunVisibilityAt(e, p);
+    },
+
+    // Follow `body` and view it from the Sun's direction turned `deg` about
+    // the ecliptic normal, `radii` radii out (to see a shadow beside the moon
+    // casting it).
+    lookOffSun: async (body, deg, radii = 4.5) => {
+      const { model: m, camera, controls, THREE } = h();
+      m.guiSettings.follow = body;
+      syncGui();
+      await frames(3);
+      const e = entry(body);
+      const c = e.orbit.positionAtEt(m.et);
+      const dir = m.sunDirWorld.clone().applyAxisAngle(new THREE.Vector3(0, 0, 1), (deg * Math.PI) / 180);
+      controls.target.copy(c);
+      camera.position.copy(c).addScaledVector(dir, radii * e.worldRadius);
+      controls.update();
+      await settle();
+      return camera.position.distanceTo(c) / e.worldRadius;
+    },
+
     // Mean absolute difference per channel between two snapshots (0–255).
     meanDiff: (a, b) => {
       let sum = 0;

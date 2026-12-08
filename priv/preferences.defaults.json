@@ -41,6 +41,23 @@
       "group": "Lighting",
       "help": "Earthshine on the Moon's night side at full Earth (new moon), relative to sunlight. It scales with Earth's phase as seen from the Moon."
     },
+    "eclipses": {
+      "type": "boolean",
+      "default": true,
+      "label": "Eclipse shadows",
+      "group": "Lighting",
+      "help": "Bodies shadow each other from the real Sun in the system view: the Moon's shadow on Earth at a solar eclipse, Earth's on the Moon at a lunar one, Jupiter's moons' shadow dots on the planet. Umbra, penumbra and annular eclipses are exact."
+    },
+    "eclipse_glow": {
+      "type": "number",
+      "default": 0.1,
+      "min": 0,
+      "max": 0.5,
+      "step": 0.01,
+      "label": "Eclipsed Moon glow",
+      "group": "Lighting",
+      "help": "Red sunlight bent into Earth's shadow by its atmosphere, which makes a totally eclipsed Moon glow dull red. Relative to full sunlight; the real value is about 1e-4, so this is stylised so it reads."
+    },
     "relief_strength": {
       "type": "number",
       "default": 1,
