@@ -2,9 +2,11 @@ import React from 'react';
 import { Button } from 'semantic-ui-react';
 
 import * as prefs from '../lib/preferences';
+import LogRange, { formatLog } from './LogRange';
 
 // One setting in the Settings dialog, drawn from its schema entry
-// (priv/preferences.defaults.json): a slider for a number, a dropdown for a
+// (priv/preferences.defaults.json): a slider for a number (on a log scale when
+// the entry says `"scale": "log"`), a dropdown for a
 // choice, a checkbox for a boolean. Changes apply at once through the
 // preferences store. The input's id is `pref_<name>`.
 
@@ -34,6 +36,14 @@ function Input({ id, name, spec, value }) {
           </option>
         ))}
       </select>
+    );
+  }
+  if (spec.scale === 'log') {
+    return (
+      <>
+        <LogRange id={id} min={spec.min} max={spec.max} value={value} onChange={(v) => prefs.set(name, v)} />
+        <span className="setting_value">{formatLog(value)}</span>
+      </>
     );
   }
   return (

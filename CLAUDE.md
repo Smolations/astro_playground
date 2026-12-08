@@ -78,7 +78,9 @@ Real orbits **precess** (they don't close). We don't force loops — we stream:
   streams contiguous windows (`POST /api/trajectory`, `close:false`) and swaps
   seamlessly (no teleport). Loads each body independently in try/catch so a body
   with missing data is skipped, not fatal.
-- Speed is a **global** constant `ET_PER_WALL_SECOND` (not per-system).
+- Speed is a **global** constant `ET_PER_WALL_SECOND` (not per-system), times the global `time_scale`
+  setting (a **log** slider, 0.1×–10,000×: 1× is a lunar month a minute, the
+  top end about 12 years a second, for the outer planets).
 - Period estimate = **first local minimum of distance-to-start** with parabolic
   refinement (a fixed-threshold version failed for fast moons; a fallback-to-
   whole-buffer version made trails solid rings).
@@ -252,7 +254,7 @@ the store migrates the pre-#30 keys `astro.timeScale` and
 **Settings** dialog (gear, bottom-left, `components/SettingsDialog.jsx`) is
 generated from the schema in the file's order, with live sliders, per-setting
 undo, Reset, and Export/Import (JSON); each field is a `SettingsField`
-(slider for `number`, dropdown for `choice`, checkbox for `boolean`). To add a
+(slider for `number`, logarithmic when the entry has `"scale": "log"`, dropdown for `choice`, checkbox for `boolean`). To add a
 setting, add it to the defaults file and read it with `get(key)`; no dialog or
 API change is needed.
 
@@ -516,4 +518,7 @@ upgrade check.
   → pre-allocate a `DynamicDrawUsage` buffer + `setDrawRange`. `SphereGeometry`
   poles are on local +Y; scene up is +Z (ecliptic normal).
 - **Env is WSL2** — keep the whole stack in Docker; avoid Windows-node hazards.
+- **Vite can miss edits to `priv/preferences.defaults.json`** (it's outside
+  the SPA's root, on a bind mount) and keep serving the old copy. After editing
+  it, `docker compose restart assets`.
 - `BODIES.md` documents all seeded bodies.

@@ -422,7 +422,7 @@ defmodule AstroPlaygroundWeb.Schemas do
 
     OpenApiSpex.schema(%{
       title: "Preferences",
-      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type: number, boolean or choice; default; min/max/step for numbers; options for choices; label, group, help) from priv/preferences.defaults.json.",
+      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type: number, boolean or choice; default; min/max/step and an optional log `scale` for numbers; options for choices; label, group, help) from priv/preferences.defaults.json.",
       type: :object,
       required: [:values, :saved, :schema],
       properties: %{
@@ -440,6 +440,7 @@ defmodule AstroPlaygroundWeb.Schemas do
               min: %Schema{type: :number},
               max: %Schema{type: :number},
               step: %Schema{type: :number},
+              scale: %Schema{type: :string, enum: ["linear", "log"], description: "How the dialog's slider maps to the value (default linear)."},
               label: %Schema{type: :string},
               group: %Schema{type: :string},
               help: %Schema{type: :string}

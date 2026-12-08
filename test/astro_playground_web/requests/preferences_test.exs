@@ -34,12 +34,12 @@ defmodule AstroPlaygroundWeb.Requests.PreferencesTest do
 
     test "rejects unknown settings and out-of-range or mistyped values, saving nothing", %{conn: conn} do
       body =
-        put_values(conn, %{"sun_compression" => 0.4, "time_scale" => 99, "moonlight_gain" => "bright", "nope" => 1})
+        put_values(conn, %{"sun_compression" => 0.4, "time_scale" => 99_999, "moonlight_gain" => "bright", "nope" => 1})
         |> json_response(422)
 
       assert_spec(body, "ChangesetErrors")
       assert body["errors"] == %{
-               "time_scale" => ["must be between 0.1 and 10"],
+               "time_scale" => ["must be between 0.1 and 10000"],
                "moonlight_gain" => ["must be a number between 0 and 1"],
                "nope" => ["is not a known setting"]
              }
