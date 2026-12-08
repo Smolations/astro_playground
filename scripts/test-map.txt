@@ -32,7 +32,7 @@ priv/repo/seeds.exs                       backend e2e:smoke
 priv/render_manifest.json                 backend e2e:smoke
 
 # Settings defaults (#30): read by the API and bundled into the SPA.
-priv/preferences.defaults.json            backend e2e:preferences,lighting,moonlight
+priv/preferences.defaults.json            backend e2e:preferences,lighting,moonlight,lod,surface
 
 # The rest of the backend.
 lib/*                                     backend

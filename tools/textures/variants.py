@@ -8,8 +8,8 @@ The renderer picks a texture by how big a body is on screen
     mid   assets/static/images/lod/512/<file>   512 px wide
     near  assets/static/images/<file>           the full map, plus detail maps
 
-Only colour maps get variants: detail maps (normal, night lights) are used at
-the near tier only. Variants are derived from the full maps already on disk, so
+Only colour and cloud maps get variants: they show at every tier. Detail maps
+(normal, night lights, specular) are used at the near tier only. Variants are derived from the full maps already on disk, so
 this needs no network and works for hand-fetched maps too. A missing variant
 isn't fatal: the renderer falls back to the full map.
 
@@ -52,7 +52,7 @@ def generate(force=False, log=print):
     written = skipped = 0
     missing = []
     for entry in manifest.all_entries():
-        if entry["kind"] != "color":
+        if entry["kind"] not in ("color", "clouds"):
             continue
         src = os.path.join(IMAGES, entry["out"])
         if not os.path.exists(src):

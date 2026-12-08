@@ -9,7 +9,7 @@ fidelity:
     partial   - real mission data, incomplete coverage or interpolated fill
     synthetic - artistic/procedural composite, not measured surface data
 
-kind:      color | normal | emissive | clouds
+kind:      color | normal | emissive | specular | clouds
 from_dem:  when true, the URL is an elevation raster and the tool DERIVES a
            normal map from it (numeric gradient transform, not a conversion).
 
@@ -117,6 +117,14 @@ TIER1 = [
          "earth_2k_normal.png", "real", kind="normal"),
     _sss("Earth", 399, "b/b3/Solarsystemscope_texture_8k_earth_nightmap.jpg",
          "earth_nightmap_2k.jpg", "real", kind="emissive"),
+    # #28 item 4. The specular map is an ocean mask (white = water) that drives
+    # the sun glint; TIFF, so it's transcoded (losslessly, to PNG). The cloud
+    # map is real imagery but a single static snapshot: not the clouds at the
+    # time on screen.
+    _sss("Earth", 399, "d/db/Solarsystemscope_texture_2k_earth_specular_map.tif",
+         "earth_specular_2k.png", "real", kind="specular"),
+    _sss("Earth", 399, "e/ed/Solarsystemscope_texture_2k_earth_clouds.jpg",
+         "earth_clouds_2k.jpg", "real", kind="clouds"),
 ]
 
 # ---------------------------------------------------------------------------

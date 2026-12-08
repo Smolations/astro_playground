@@ -9,7 +9,8 @@ Adding a texture touches three places that must stay in sync by hand:
 This joins the manifest to the seed calls by output FILENAME and flags drift:
   ERROR  a filename seeded with no manifest entry (no provenance, unfetchable)
   ERROR  fidelity disagreement (manifest vs seeds)
-  ERROR  kind/field disagreement (color->map, normal->normal, emissive->emissive)
+  ERROR  kind/field disagreement (color->map, normal->normal, emissive->emissive,
+         specular->specular, clouds->clouds)
   ERROR  source-family vs seed-helper disagreement (sss/usgs/schenk)
   WARN   a filename in the manifest but not seeded (fetchable, not yet a DB row)
 
@@ -27,7 +28,7 @@ MANIFEST_DIR = ROOT / "tools" / "textures"
 SEEDS = ROOT / "priv" / "repo" / "seeds.exs"
 
 # manifest `kind` -> the seeds / textures-schema field that should carry it
-KIND_FIELD = {"color": "map", "normal": "normal", "emissive": "emissive"}
+KIND_FIELD = {"color": "map", "normal": "normal", "emissive": "emissive", "specular": "specular", "clouds": "clouds"}
 # seeds helper -> a substring that must appear in the manifest entry's `source`
 HELPER_SOURCE = {
     "sss": "Solar System Scope",

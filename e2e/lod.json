@@ -36,13 +36,14 @@
     { "name": "up close, every body's tier still fits its size", "assert": "probe.lodMismatches()", "equals": [] },
 
     { "eval": "__astroPrefs.set('lod_overlay', true)" },
-    { "waitFor": "document.querySelectorAll('#lod_overlay tbody tr').length === __astro.model.orbits.length", "timeout": 5000 },
+    { "waitFor": "document.querySelectorAll('#lod_overlay tbody tr').length === __astro.lod.bodies().length", "timeout": 5000 },
+    { "name": "overlay lists every body and Earth's cloud layer", "assert": "__astro.lod.bodies().length", "equals": 3 },
     { "name": "overlay lists Earth as near", "assert": "[...document.querySelectorAll('#lod_overlay tbody tr')].some(r => /^Earthnear/.test(r.textContent))" },
     { "shot": "lod-overlay" },
     { "eval": "__astroPrefs.set('lod_overlay', false)" },
 
-    { "log": "Terrain relief (the normal map's strength), at a sunrise over the Himalayas where it shows most." },
-    { "eval": "probe.pin('2026-01-20T01:50:00')" },
+    { "log": "Terrain relief (the normal map's strength), at a sunrise over the Himalayas where it shows most. Clouds off: this measures the ground." },
+    { "eval": "(__astroPrefs.set('clouds', false), probe.pin('2026-01-20T01:50:00'))" },
     { "eval": "probe.lookAtPoint('Earth', 30, 86, 3)" },
     { "eval": "(__astroPrefs.set('relief_strength', 0), probe.frames(3)).then(() => { window.flat = probe.snapshot(); window.flat2 = probe.snapshot(); return 1; })" },
     { "eval": "(__astroPrefs.set('relief_strength', 3), probe.frames(3)).then(() => { window.bumpy = probe.snapshot(); return 1; })" },
@@ -54,7 +55,7 @@
     { "eval": "(window.oldModel = __astro.model, oldModel.guiSettings.animate = true, fetch('/api/home_manifest').then(r => r.json()).then(m => { const b = m.systems.flatMap(s => s.bodies).find(b => b.name === 'Earth'); history.pushState({}, '', b.route); dispatchEvent(new PopStateEvent('popstate')); }))" },
     { "waitFor": "probe.ready('body')", "timeout": 60000 },
     { "name": "the system view's render loop stopped", "assert": "(async () => { const a = oldModel.et; await probe.frames(10); return oldModel.unmounted && oldModel.et === a; })()" },
-    { "name": "only the body view's level of detail is live", "assert": "__astro.lod.bodies().map(b => b.name)", "equals": ["Earth"] },
+    { "name": "only the body view's level of detail is live", "assert": "__astro.lod.bodies().map(b => b.name)", "equals": ["Earth", "Earth (clouds)"] },
 
     { "eval": "probe.lodSettle()" },
     { "name": "body view opens near: full map, normal map", "assert": "(l => [l.tier, l.map, l.normalMap])(probe.lod())",

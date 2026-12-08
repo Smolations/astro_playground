@@ -3,7 +3,7 @@ defmodule AstroPlaygroundWeb.Requests.TexturesTest do
 
   setup do
     earth = object()
-    tex = texture(earth, emissive: "earth_nightmap_2k.jpg")
+    tex = texture(earth, emissive: "earth_nightmap_2k.jpg", specular: "earth_specular_2k.png", clouds: "earth_clouds_2k.jpg")
     %{earth: earth, tex: tex}
   end
 
@@ -15,6 +15,8 @@ defmodule AstroPlaygroundWeb.Requests.TexturesTest do
       assert tex["spice_object_id"] == earth.id
       assert tex["map"] == "earth_2k_color.jpg"
       assert tex["emissive"] == "earth_nightmap_2k.jpg"
+      assert tex["specular"] == "earth_specular_2k.png"
+      assert tex["clouds"] == "earth_clouds_2k.jpg"
       assert %{"fidelity" => "real", "source" => "Solar System Scope", "license" => "CC BY 4.0"} = tex
     end
   end

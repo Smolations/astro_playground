@@ -95,9 +95,20 @@ The only body where we have better data than we can use.
   in across the terminator, so the day map and city lights trade places as Earth
   turns.
 
-Solar System Scope also publishes cloud and specular maps for Earth — the
-richest multi-map set available for any body. Normal and emissive are now
-seeded; `specular` and clouds remain unused.
+- **Ocean mask (specular):** Solar System Scope 2K specular map (white =
+  water), a TIFF transcoded losslessly to PNG — `real`, CC BY 4.0. It drives
+  the ocean glint: water is smoother than land, so the Sun leaves a bright
+  patch on the sea and none on land (the **Ocean glint** setting). Near tier
+  only.
+- **Clouds:** Solar System Scope 2K cloud map — `real` imagery, CC BY 4.0, but
+  a **single snapshot**, not the clouds at the time shown. It's the alpha of a
+  shell 0.8% above the surface (higher than real cloud tops, ~0.16%, so the
+  low-poly far sphere doesn't poke through), drifting east at a stylised
+  10°/day. Lit like Earth: dark at night, moonlit at full moon. The **Clouds**
+  setting turns it off.
+
+With normal, night-lights, specular and cloud maps, Earth uses the whole
+Solar System Scope multi-map set, the richest available for any body.
 
 ---
 

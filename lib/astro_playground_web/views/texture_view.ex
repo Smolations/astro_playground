@@ -19,6 +19,8 @@ defmodule AstroPlaygroundWeb.TextureView do
       emissive: texture.emissive,
       map: texture.map,
       normal: texture.normal,
+      specular: texture.specular,
+      clouds: texture.clouds,
       # Provenance — surfaced so the UI can credit sources (CC BY 4.0 requires
       # visible attribution) and flag non-real textures.
       fidelity: texture.fidelity,
