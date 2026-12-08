@@ -14,6 +14,7 @@ import applyBodyLighting, { NO_LIGHTS } from '../three/lib/body-lighting';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
 import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
+import CentralSun, { sunMaterial } from '../three/lib/central-sun';
 import {
   SUN_RADIUS_KM, applyEclipses, createEclipseUniforms, pickOccluders, sunVisibility, updateEclipseUniforms,
 } from '../three/lib/eclipses';
@@ -185,6 +186,7 @@ export default class BarycenterModel extends React.Component {
       if (e.clouds) e.clouds.dispose();
       if (e.rings) e.rings.dispose();
     });
+    if (this.centralSun) this.centralSun.dispose();
   }
 
   // True when every body (and cloud layer) shows the level of detail its size
@@ -297,17 +299,23 @@ export default class BarycenterModel extends React.Component {
       const extentKm = Math.max(frameR, maxBodyR * MIN_EXTENT_BODY_RADII);
       this.scale = TARGET_SCENE_RADIUS / extentKm;
 
-      // Sun as an extra interpolated trajectory to drive real lighting. Skip
-      // for the Solar-System barycenter (observer '0'), where the Sun ≈ the
-      // centre and its direction degenerates — that view keeps a fixed key light.
-      // Seen from a planet's barycenter the Sun isn't bound to the planet, so
-      // it streams like a dominant body: no history, the minimum window.
-      if (this.observer !== '0') {
+      // How the Sun lights the view. Among the planets (observer '0') it is
+      // one of the bodies, lighting each from its own direction ('central',
+      // three/lib/central-sun.js). Seen from a planet's barycenter it is far
+      // off: an extra interpolated trajectory aims one directional light
+      // ('distant'). It isn't bound to the planet, so it streams like a
+      // dominant body: no history, the minimum window. With neither (the Sun
+      // failed to load), a fixed key light.
+      const sunBody = this.data.some((d) => String(d.body.spice_id) === SUN_SPICE_ID);
+      if (this.observer === '0') {
+        this.sunMode = sunBody ? 'central' : null;
+      } else {
         const sunStream = new OrbitStream({
           fetchSamples: (a, b) => this.fetchSamples({ spice_id: SUN_SPICE_ID }, a, b),
         });
         this.sunSamples = await sunStream.load(start, rate).catch(() => null);
         if (this.sunSamples) this.sunStream = sunStream;
+        this.sunMode = this.sunSamples ? 'distant' : null;
       }
 
       this.setState({ loading: false });
@@ -396,7 +404,7 @@ export default class BarycenterModel extends React.Component {
     gui.add(this.guiSettings, 'guide').name('Show ellipse guide');
     // Brightness mode + compression, applied live in the render loop. Only
     // when the real Sun is lit (not the Solar-System view's fixed key light).
-    if (this.sunSamples) addSunlightControls(gui, this.sunlight);
+    if (this.sunMode) addSunlightControls(gui, this.sunlight);
     gui.open();
     return gui;
   };
@@ -422,15 +430,15 @@ export default class BarycenterModel extends React.Component {
     this.ambientLight = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
     scene.add(this.ambientLight);
 
-    if (this.sunSamples) {
+    if (this.sunMode === 'distant') {
       // Real Sun: a directional light aimed from the Sun's true position (updated
       // each frame from an interpolated Sun path), so bodies show real phases.
       this.sunOrbit = new Orbit({ scale: this.scale });
       this.sunStream.attach(this.sunOrbit);
       this.sunLight = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
       scene.add(this.sunLight);
-    } else {
-      // Fallback (Solar-System barycenter): the old fixed key light.
+    } else if (!this.sunMode) {
+      // Fallback (no Sun loaded): the old fixed key light.
       const key = new THREE.DirectionalLight(0xffffff, 1.2);
       key.position.set(-10, -6, 4);
       scene.add(key);
@@ -453,18 +461,23 @@ export default class BarycenterModel extends React.Component {
       const radiusKm = specs.polar_radius || specs.equatorial_radius_large || 1000;
       const worldRadius = radiusKm * this.scale;
 
-      const material = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 1,
-        metalness: 0.05,
-      });
-      const reflected = REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id)) || null;
-      const nightLights = !!(body.texture && body.texture.emissive);
+      // The Sun at the centre is the light, not lit by it.
+      const isSun = this.sunMode === 'central' && String(body.spice_id) === SUN_SPICE_ID;
+      const material = isSun
+        ? sunMaterial()
+        : new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 1,
+            metalness: 0.05,
+          });
+      const lit = !isSun;
+      const reflected = (lit && REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id))) || null;
+      const nightLights = lit && !!(body.texture && body.texture.emissive);
       const lighting =
         nightLights || reflected ? applyBodyLighting(material, { nightLights, reflected: !!reflected }) : null;
-      const glint = body.texture && body.texture.specular ? applyOceanGlint(material) : null;
-      // Eclipses need the real Sun (not the Solar System view's fixed key light).
-      const eclipse = this.sunSamples ? createEclipseUniforms() : null;
+      const glint = lit && body.texture && body.texture.specular ? applyOceanGlint(material) : null;
+      // Eclipses need the real Sun (not the fixed key light).
+      const eclipse = lit && this.sunMode ? createEclipseUniforms() : null;
       if (eclipse) applyEclipses(material, eclipse);
 
       // Maps and sphere detail follow the body's size on screen.
@@ -522,7 +535,7 @@ export default class BarycenterModel extends React.Component {
             map: ringMap,
             spec: ringsFor(body.spice_id, body.texture),
             kmToWorld: this.scale,
-            eclipse: this.sunSamples ? createEclipseUniforms() : null,
+            eclipse: this.sunMode ? createEclipseUniforms() : null,
           })
         : null;
       if (rings) rings.mesh.quaternion.copy(tiltQuat);
@@ -536,12 +549,28 @@ export default class BarycenterModel extends React.Component {
       locator.object3d.visible = this.guiSettings.markers;
       scene.add(locator.object3d);
 
+      // What the Solar System view's per-body falloff scales (central-sun.js),
+      // each from its colour at falloff 1.
+      const parts = [mesh.material, clouds && clouds.mesh.material, rings && rings.material]
+        .filter(Boolean)
+        .map((m) => ({ material: m, base: m.color.r }));
+
       return {
         orbit, stream, mesh, lod, clouds, rings, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
         naifId: Number(body.spice_id),
+        isSun,
+        parts,
         occluders: [],
       };
     });
+
+    // Among the planets the Sun is a body: a point light at its position.
+    if (this.sunMode === 'central') {
+      const sunEntry = this.orbits.find((e) => e.isSun);
+      this.sunOrbit = sunEntry.orbit;
+      this.centralSun = new CentralSun({ scene, intensity: SUN_INTENSITY, sunEntry });
+      this.sunLight = this.centralSun.light;
+    }
 
     // Reflected light needs its source in the scene (the Earth–Moon system, not
     // the Solar System overview) and the real Sun to light the source.
@@ -645,7 +674,10 @@ export default class BarycenterModel extends React.Component {
     camera.updateMatrixWorld();
     const sunPos = this.sunOrbit.positionAtEt(this.et);
     const sunRadius = SUN_RADIUS_KM * this.scale;
-    const bodies = this.orbits.map((e) => ({ entry: e, pos: e.mesh.position, radius: e.worldRadius, naifId: e.naifId }));
+    // The Sun, when it's one of the bodies, neither casts nor receives.
+    const bodies = this.orbits
+      .filter((e) => !e.isSun)
+      .map((e) => ({ entry: e, pos: e.mesh.position, radius: e.worldRadius, naifId: e.naifId }));
     bodies.forEach(({ entry: e }) => {
       const others = bodies.filter((b) => b.entry !== e);
       e.occluders = pickOccluders(e.mesh.position, e.worldRadius, others, sunPos, sunRadius);
@@ -753,7 +785,8 @@ export default class BarycenterModel extends React.Component {
         if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
         const px = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
         lod.update(px);
-        mesh.material.normalScale.setScalar(getPref('relief_strength'));
+        // (The Sun's unlit material has no relief.)
+        if (mesh.material.normalScale) mesh.material.normalScale.setScalar(getPref('relief_strength'));
         if (glint) updateOceanGlint(glint);
 
         // Spin about the true pole at the real rate, phased off the same
@@ -779,8 +812,20 @@ export default class BarycenterModel extends React.Component {
         if (rings) rings.mesh.position.copy(pos);
       });
 
-      // Aim the real Sun light from the Sun's current direction.
-      if (this.sunOrbit && this.sunLight) {
+      // The Sun at the centre: light at its position, each body's own
+      // falloff, the glow. The readout is the followed body's.
+      if (this.centralSun) {
+        const lit = this.orbits.filter((e) => !e.isSun);
+        const sunPos = this.centralSun.update({
+          entries: lit, scale: this.scale, settings: this.sunlight, camera, viewportHeight,
+        });
+        const followed = lit.find((e) => e.body.name === this.guiSettings.follow);
+        if (followed) this.sunDirWorld.copy(sunPos).sub(followed.mesh.position).normalize();
+        this.sunFactor = followed ? followed.sunFactor : 1;
+        const text = followed ? formatIrradiance(followed.sunAu) : 'per body: follow one';
+        if (text !== this.sunlight.readout) this.sunlight.readout = text;
+      } else if (this.sunOrbit && this.sunLight) {
+        // Aim the real Sun light from the Sun's current direction.
         const s = this.sunOrbit.positionAtEt(this.et);
         if (s.lengthSq() > 1e-9) {
           // Heliocentric distance of the system (barycenter→Sun). Moons sit
@@ -806,6 +851,11 @@ export default class BarycenterModel extends React.Component {
         camera.updateMatrixWorld();
         _sunView.copy(this.sunDirWorld).transformDirection(camera.matrixWorldInverse);
         this.litBodies.forEach((e) => {
+          // Among the planets each body sees the Sun from its own direction.
+          if (this.centralSun) {
+            _sunView.copy(this.sunOrbit.positionAtEt(this.et)).sub(e.mesh.position).normalize()
+              .transformDirection(camera.matrixWorldInverse);
+          }
           e.lighting.uSunDirView.value.copy(_sunView);
           if (e.reflected) this.updateReflectedLight(e, camera);
         });
