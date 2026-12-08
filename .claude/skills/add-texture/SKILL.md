@@ -44,9 +44,10 @@ manifest's `UNOBTAINABLE` list so nobody re-researches it.
 They are kept in sync **by hand** — so after wiring, run `scripts/check_sync.py`
 (below), which joins manifest↔seeds by filename and flags any drift.
 
-The processed images live in `assets/static/images/` and are **gitignored** (like
-kernels) — re-fetched on demand. You commit the three sources above, never the
-binaries.
+The processed images live in `assets/static/images/` and **are committed**
+(#30), with `SHA256SUMS` listing their checksums. Every fetch rewrites that
+list, so you commit the new or changed images and the list along with the
+three sources above.
 
 ## Step 1 — Find a source, and decide its license + fidelity
 
@@ -147,19 +148,27 @@ the body and confirm the map actually wraps (single-body view, or `Focus body`
 in the system view). Check the texture reads right-side-up and isn't a bland
 sphere.
 
-## Step 7 — Commit (sources only)
+## Step 7 — Commit (sources, images and checksums)
 
 ```bash
-git add tools/textures/manifest.py priv/repo/seeds.exs BODIES.md
+docker compose run --rm textures --verify   # images on disk match SHA256SUMS
+git add tools/textures/manifest.py priv/repo/seeds.exs BODIES.md assets/static/images
 ```
 
-Never commit `assets/static/images/*` — gitignored, re-fetched from the manifest.
+Check `git status assets/static/images` first: only the body you added (its
+map, any detail maps, its `lod/64` and `lod/512` variants) and `SHA256SUMS`
+should change. Another image changing means a fetch re-downloaded it and the
+source now serves different bytes; look at it before committing.
 
 ## Gotchas
 
 - **Three-way sync is manual.** `check_sync.py` is the guard; run it before
   committing. A seeded filename with no manifest entry is an ERROR — it has no
-  recorded license and can't be re-fetched.
+  recorded license and can't be rebuilt.
+- **Is a source still stable?** `docker compose run --rm textures
+  --check-sources --only <Body>` re-fetches into a scratch folder and compares
+  with `SHA256SUMS`, without touching the committed images. A failed fetch
+  means the source moved; "changed" means it now serves different bytes.
 - **Fidelity dishonesty is the cardinal sin.** Enhanced colour, gap-fill, and
   single-hemisphere coverage are `partial`/documented, never silently `real`.
   Artistic maps are `synthetic`.

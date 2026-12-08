@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Fetch and process planetary textures into assets/static/images.
 
-Mirrors the policy already used for SPICE kernels: large binaries stay out of
-git and are re-fetched on demand.
+The processed images are committed (#30), so a fresh clone renders without
+this tool. It is the rebuild path: run it to add or update a map, to recreate
+the images from their sources, or to check that the sources still serve the
+same files. SHA256SUMS (checksums.py) records the committed bytes; every run
+rewrites it, so `git diff` shows what a fetch changed.
 
 Why this needs more than a downloader:
   * USGS ships GeoTIFF. Browsers and three.js cannot decode TIFF at all, so
@@ -19,17 +22,24 @@ Usage (from the repo root, via the tooling container):
     docker compose run --rm textures --list          # show plan, fetch nothing
     docker compose run --rm textures --force         # re-fetch existing
     docker compose run --rm textures --variants      # only (re)build LoD variants
+    docker compose run --rm textures --verify        # images on disk == SHA256SUMS?
+    docker compose run --rm textures --check-sources --only Earth
+                                                     # re-fetch to scratch, compare
 
-Every run ends by generating the level-of-detail variants (variants.py, #30).
+Every fetch ends by generating the level-of-detail variants (variants.py) and
+rewriting SHA256SUMS.
 """
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import checksums  # noqa: E402
 import manifest  # noqa: E402
 import variants  # noqa: E402
 
@@ -186,13 +196,13 @@ def dem_to_normal_map(src, dest, max_width, strength=1.0):
     return True
 
 
-def process(entry, force=False):
-    out_path = os.path.join(OUT_DIR, entry["out"])
+def process(entry, force=False, out_dir=OUT_DIR):
+    out_path = os.path.join(out_dir, entry["out"])
     if os.path.exists(out_path) and not force:
         log(f"  exists   {entry['out']}")
         return "skipped"
 
-    os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(out_dir, exist_ok=True)
     url = entry["url"]
     max_width = entry.get("max_width", 2048)
 
@@ -200,7 +210,7 @@ def process(entry, force=False):
     log(f"           {url}")
 
     raw_ext = os.path.splitext(url.split("?")[0])[1] or ".bin"
-    raw_path = os.path.join(OUT_DIR, f".raw_{entry['out']}{raw_ext}")
+    raw_path = os.path.join(out_dir, f".raw_{entry['out']}{raw_ext}")
 
     if not download(url, raw_path):
         return "failed"
@@ -236,10 +246,18 @@ def main():
     ap.add_argument("--force", action="store_true", help="re-fetch existing files")
     ap.add_argument("--variants", action="store_true",
                     help="only (re)build the LoD variants of maps already on disk")
+    ap.add_argument("--verify", action="store_true",
+                    help="check the images on disk against SHA256SUMS; fetch nothing")
+    ap.add_argument("--check-sources", action="store_true",
+                    help="re-fetch into a scratch folder and compare with SHA256SUMS")
     args = ap.parse_args()
+
+    if args.verify:
+        return verify()
 
     if args.variants:
         variants.generate(force=args.force, log=log)
+        checksums.write(OUT_DIR, log=log)
         return 0
 
     entries = manifest.TIERS[args.tier] if args.tier else manifest.all_entries()
@@ -250,6 +268,9 @@ def main():
     if not entries:
         log("No matching manifest entries.")
         return 0
+
+    if args.check_sources:
+        return check_sources(entries)
 
     if args.list:
         log(f"{len(entries)} entries:")
@@ -275,8 +296,59 @@ def main():
         log("failed: " + ", ".join(failures))
     log("")
     variants.generate(log=log)
+    checksums.write(OUT_DIR, log=log)
     # Missing textures are non-fatal: the renderer degrades to a bland sphere.
     return 0
+
+
+def report(diff, what):
+    """Log a checksums.compare result; True when there are no differences."""
+    labels = {"missing": "missing", "changed": "changed", "extra": "not in SHA256SUMS"}
+    bad = False
+    for key, label in labels.items():
+        for rel in diff[key]:
+            log(f"  {label:<18} {rel}")
+            bad = True
+    if not bad:
+        log(f"  {what}: all match")
+    return not bad
+
+
+def verify():
+    """Images on disk vs the committed SHA256SUMS. Exit 1 on any difference."""
+    recorded = checksums.read(OUT_DIR)
+    if not recorded:
+        log(f"no {checksums.NAME} in {OUT_DIR}")
+        return 1
+    log(f"verifying {len(recorded)} images against {checksums.NAME}")
+    ok = report(checksums.compare(recorded, checksums.compute(OUT_DIR)), "images on disk")
+    return 0 if ok else 1
+
+
+def check_sources(entries):
+    """Re-fetch `entries` into a scratch folder and compare the processed files
+    with SHA256SUMS, without touching the committed images. A "changed" file
+    means the source now serves different bytes (or the processing changed);
+    a failed fetch means the source moved or is down. Exit 1 on either."""
+    recorded = checksums.read(OUT_DIR)
+    scratch = tempfile.mkdtemp(prefix="textures-check-")
+    try:
+        failed = []
+        for i, entry in enumerate(entries):
+            if process(entry, force=True, out_dir=scratch) == "failed":
+                failed.append(entry["out"])
+            if i < len(entries) - 1:
+                time.sleep(THROTTLE_SECONDS)
+        log("")
+        log(f"sources: {len(entries) - len(failed)} of {len(entries)} fetched")
+        for out in failed:
+            log(f"  fetch failed       {out}")
+        fetched = checksums.compute(scratch)
+        ok = report(checksums.compare(recorded, fetched, paths=[e["out"] for e in entries if e["out"] not in failed]),
+                    "re-fetched files")
+        return 0 if ok and not failed else 1
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 if __name__ == "__main__":
