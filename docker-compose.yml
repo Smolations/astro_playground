@@ -64,6 +64,9 @@ services:
       dockerfile: docker/textures.Dockerfile
     profiles: ["tools"]
     working_dir: /app
+    # Write images as the host user, not root: they're committed (#30), and
+    # root-owned files block git from updating them.
+    user: "${UID:-1000}:${GID:-1000}"
     volumes:
       - .:/app
 

@@ -103,9 +103,10 @@ def is_geotiff(path):
     return path.lower().endswith((".tif", ".tiff"))
 
 
-def to_jpeg(src, dest, max_width):
-    """Transcode/downsample to JPEG. GDAL for GeoTIFF, Pillow otherwise."""
-    if is_geotiff(src):
+def to_jpeg(src, dest, max_width, recentre=False):
+    """Transcode/downsample to JPEG. GDAL for GeoTIFF, Pillow otherwise.
+    recentre: the source is centred on 180 degrees; roll it to centre on 0."""
+    if is_geotiff(src) and not recentre:
         # gdal_translate handles tiled/16-bit/huge rasters that Pillow and
         # ImageMagick choke on. -outsize keeps aspect via 0 for height.
         cmd = [
@@ -132,11 +133,13 @@ def to_jpeg(src, dest, max_width):
         if im.width > max_width:
             height = round(im.height * max_width / im.width)
             im = im.resize((max_width, height), Image.LANCZOS)
+        if recentre:
+            im = roll_half(im)
         im.save(dest, "JPEG", quality=90)
     return True
 
 
-def to_png(src, dest, max_width):
+def to_png(src, dest, max_width, recentre=False):
     """Lossless transcode/downsample. Used for normal maps, where JPEG
     compression artifacts would corrupt the encoded vectors."""
     from PIL import Image
@@ -146,53 +149,134 @@ def to_png(src, dest, max_width):
         if im.width > max_width:
             height = round(im.height * max_width / im.width)
             im = im.resize((max_width, height), Image.LANCZOS)
+        if recentre:
+            im = roll_half(im)
         im.save(dest, "PNG", optimize=True)
     return True
 
 
-def dem_to_normal_map(src, dest, max_width, strength=1.0):
-    """Convert a DEM (elevation raster) into a tangent-space normal map.
-
-    Elevation is a height field; a normal map encodes the surface gradient.
-    For each texel we take central differences in x/y, build the normal
-    (-dz/dx, -dz/dy, 1), normalise, and pack from [-1,1] into [0,255].
-    """
-    import numpy as np
-    from osgeo import gdal
+def roll_half(im):
+    """Shift an equirectangular image by half its width: turns a map centred
+    on 180 degrees (left edge at 0 E, as many USGS and PDS products are) into
+    one centred on 0, which is what the app expects (texture centre = lon 0)."""
     from PIL import Image
+    w, h = im.size
+    out = Image.new(im.mode, (w, h))
+    half = w // 2
+    out.paste(im.crop((half, 0, w, h)), (0, 0))
+    out.paste(im.crop((0, 0, half, h)), (w - half, 0))
+    return out
 
+
+def read_dem(src, width, raw=None):
+    """Heights in metres at `width` x width/2 (or the DEM's own size if
+    smaller), area-averaged so the downsample doesn't alias, plus a validity
+    mask (False where the DEM has no data).
+
+    raw: for a headerless PDS raster, {"width", "height", "dtype"} (e.g. the
+    MOLA MEGDR, big-endian int16). Otherwise GDAL reads it, applying the
+    band's scale and offset. `height_scale` in the manifest converts other
+    units (the CGI Moon Kit is in km)."""
+    import numpy as np
+
+    if raw:
+        full = np.fromfile(src, dtype=raw["dtype"]).reshape(raw["height"], raw["width"]).astype("float64")
+        w = min(width, raw["width"])
+        h = round(raw["height"] * w / raw["width"])
+        # Area average (box filter) to any size, not just integer factors.
+        from PIL import Image
+        heights = np.asarray(Image.fromarray(full.astype("float32"), "F").resize((w, h), Image.BOX), "float64")
+        return heights, np.ones(heights.shape, bool)
+
+    from osgeo import gdal
     ds = gdal.Open(src)
     if ds is None:
-        log("    ERROR gdal could not open DEM")
-        return False
-
+        raise RuntimeError("gdal could not open DEM")
     band = ds.GetRasterBand(1)
-    # Downsample during read so we never materialise the full raster.
-    w = min(max_width, ds.RasterXSize)
+    w = min(width, ds.RasterXSize)
     h = max(1, round(ds.RasterYSize * w / ds.RasterXSize))
-    heights = band.ReadAsArray(buf_xsize=w, buf_ysize=h).astype("float32")
-
     nodata = band.GetNoDataValue()
-    if nodata is not None:
-        heights[heights == nodata] = np.nanmedian(heights[heights != nodata])
-    heights = np.nan_to_num(heights)
+    data = band.ReadAsArray().astype("float64") if ds.RasterXSize <= w else None
+    if data is None:
+        # Average per output texel; nodata texels are excluded via a mask
+        # read the same way (fraction of valid source pixels).
+        mask_band = band.GetMaskBand()
+        heights = band.ReadAsArray(buf_xsize=w, buf_ysize=h, resample_alg=gdal.GRIORA_Average).astype("float64")
+        cover = mask_band.ReadAsArray(buf_xsize=w, buf_ysize=h, resample_alg=gdal.GRIORA_Average).astype("float64")
+        valid = cover > 254  # every source pixel under the texel has data
+    else:
+        heights = data
+        valid = np.ones(heights.shape, bool) if nodata is None else heights != nodata
+    scale = band.GetScale() or 1.0
+    offset = band.GetOffset() or 0.0
+    heights = heights * scale + offset
+    return heights, valid
 
-    # Normalise height range so `strength` behaves consistently across bodies
-    # whose relief differs by orders of magnitude.
-    span = float(heights.max() - heights.min())
-    if span > 0:
-        heights = (heights - heights.min()) / span
 
-    dzdx, dzdy = np.gradient(heights)
-    scale = strength * max(w, h) / 32.0
-    nx, ny = -dzdx * scale, -dzdy * scale
-    nz = np.ones_like(heights)
+def normals_from_heights(heights, valid, radius_m, strength=1.0):
+    """Tangent-space normal map (uint8 RGB) of an equirectangular height field
+    (rows north to south, columns west to east, lon wrapping), in the OpenGL
+    convention three.js uses: red = east, green = north, blue = up.
 
-    length = np.sqrt(nx * nx + ny * ny + nz * nz)
-    rgb = np.stack([nx / length, ny / length, nz / length], axis=-1)
-    rgb = ((rgb * 0.5 + 0.5) * 255).clip(0, 255).astype("uint8")
+    Slopes are physical (metres per metre, from the body's radius, with the
+    east-west spacing shrinking by cos(latitude)), times `strength`, the
+    exaggeration that makes relief read at texture scale. Texels without data,
+    and their neighbours, are flat, so a coverage edge isn't drawn as a cliff."""
+    import numpy as np
 
-    Image.fromarray(rgb, mode="RGB").save(dest, "PNG", optimize=True)
+    h, w = heights.shape
+    filled = np.where(valid, heights, 0.0)
+    lat = (0.5 - (np.arange(h) + 0.5) / h) * np.pi
+    coslat = np.maximum(np.cos(lat), 0.05)[:, None]
+    dx = 2 * np.pi * radius_m / w * coslat  # metres per texel, east
+    dy = np.pi * radius_m / h               # metres per texel, north
+
+    # East-west differences span about as much ground as north-south ones:
+    # near a pole a texel is a sliver, so differencing neighbours there would
+    # amplify DEM noise into streaks. Each row steps k texels, k ~ 1/cos(lat).
+    dz_east = np.empty_like(filled)
+    for row in range(h):
+        k = int(min(max(1, round(1 / coslat[row, 0])), w // 8))
+        line = filled[row]
+        dz_east[row] = (np.roll(line, -k) - np.roll(line, k)) / (2 * k * dx[row, 0])
+    north = np.vstack([filled[:1], filled[:-1]])   # the row above (north)
+    south = np.vstack([filled[1:], filled[-1:]])   # the row below (south)
+    dz_north = (north - south) / (2 * dy)
+
+    ok = valid.copy()
+    for shift in (1, -1):
+        ok &= np.roll(valid, shift, axis=0)
+    for row in range(h):  # the same k as above: a gradient touching no-data is flat
+        k = int(min(max(1, round(1 / coslat[row, 0])), w // 8))
+        ok[row] &= np.roll(valid[row], k) & np.roll(valid[row], -k)
+    dz_east = np.where(ok, dz_east, 0.0) * strength
+    dz_north = np.where(ok, dz_north, 0.0) * strength
+
+    n = np.stack([-dz_east, -dz_north, np.ones_like(dz_east)], axis=-1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return ((n * 0.5 + 0.5) * 255).round().clip(0, 255).astype("uint8")
+
+
+def dem_to_normal_map(src, dest, entry):
+    """Derive a normal map from a DEM (a numeric gradient transform, not a
+    format conversion). See normals_from_heights for the convention."""
+    from PIL import Image
+
+    try:
+        heights, valid = read_dem(src, entry.get("max_width", 2048), entry.get("raw"))
+    except RuntimeError as exc:
+        log(f"    ERROR {exc}")
+        return False
+    heights = heights * entry.get("height_scale", 1.0)
+    if valid.any():
+        lo, hi = heights[valid].min(), heights[valid].max()
+        log(f"    dem    {heights.shape[1]}x{heights.shape[0]}, {valid.mean():.0%} with data, "
+            f"heights {lo:.0f}..{hi:.0f} m")
+    rgb = normals_from_heights(heights, valid, entry["radius_km"] * 1000.0, entry.get("strength", 1.0))
+    im = Image.fromarray(rgb, mode="RGB")
+    if entry.get("center_lon") == 180:
+        im = roll_half(im)
+    im.save(dest, "PNG", optimize=True)
     return True
 
 
@@ -216,16 +300,16 @@ def process(entry, force=False, out_dir=OUT_DIR):
         return "failed"
 
     try:
+        recentre = entry.get("center_lon") == 180
         if entry.get("from_dem"):
             # Elevation raster -> derived normal map (numeric transform).
-            ok = dem_to_normal_map(raw_path, out_path, max_width,
-                                   entry.get("strength", 1.0))
+            ok = dem_to_normal_map(raw_path, out_path, entry)
         elif out_path.lower().endswith(".png"):
             # Already a normal map (or other data map): transcode losslessly.
             # JPEG artifacts corrupt normals, so these stay PNG.
-            ok = to_png(raw_path, out_path, max_width)
+            ok = to_png(raw_path, out_path, max_width, recentre)
         else:
-            ok = to_jpeg(raw_path, out_path, max_width)
+            ok = to_jpeg(raw_path, out_path, max_width, recentre)
     finally:
         if os.path.exists(raw_path):
             os.remove(raw_path)
