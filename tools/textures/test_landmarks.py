@@ -74,6 +74,13 @@ class NormalMaps(unittest.TestCase):
         self.assertGreater(north[1], 0.05)
         self.assertLess(south[1], -0.05)
 
+    def test_herschel_on_mimas_is_at_112w(self):
+        # A 130 km crater: its inner walls lean in, toward 112W.
+        west = self.tilt("mimas_2k_normal.png", -130, -126, -4, 1)
+        east = self.tilt("mimas_2k_normal.png", -102, -98, -4, 1)
+        self.assertGreater(west[0], 0.15)
+        self.assertLess(east[0], -0.15)
+
     def test_maxwell_montes_on_venus_is_at_3e_65n(self):
         # Venus' highest mountains: the relief there dwarfs the lowland plains.
         n = load("venus_2k_normal.png", "RGB") / 255 * 2 - 1

@@ -36,9 +36,12 @@ HELPER_SOURCE = {
     "sss": "Solar System Scope",
     "usgs": "USGS",
     "schenk": "Cassini",  # the Schenk/Commons source string names Cassini ISS
+    "voyager": "Voyager",
+    "stooke": "Stooke",
+    "pia": "PIA",
 }
 
-CALL_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk)\(")
+CALL_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk|voyager|stooke|pia)\(")
 FILE_RE = re.compile(r"(\w+):\s*\"([^\"]+\.(?:jpe?g|png|tif))\"")
 FID_RE = re.compile(r"fidelity:\s*:(\w+)")
 RELIEF_RE = re.compile(r"relief:\s*\"([^\"]+)\"")

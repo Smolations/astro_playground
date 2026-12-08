@@ -257,9 +257,29 @@ def normals_from_heights(heights, valid, radius_m, strength=1.0):
     return ((n * 0.5 + 0.5) * 255).round().clip(0, 255).astype("uint8")
 
 
+def ellipsoid_fit(heights, valid):
+    """The best-fit triaxial ellipsoid (axes along the map's x, y and pole)
+    of a radius map, sampled on the same grid. Subtracting it leaves the
+    terrain: a round moon's mesh is a sphere, so its bulk shape mustn't be
+    painted on as shading. Linear least squares in 1/r^2."""
+    import numpy as np
+
+    h, w = heights.shape
+    lat = (0.5 - (np.arange(h) + 0.5) / h) * np.pi
+    lon = ((np.arange(w) + 0.5) / w) * 2 * np.pi
+    lon, lat = np.meshgrid(lon, lat)
+    cols = np.stack([(np.cos(lat) * np.cos(lon)) ** 2,
+                     (np.cos(lat) * np.sin(lon)) ** 2,
+                     np.sin(lat) ** 2], axis=-1)
+    ok = valid & (heights > 0)
+    coef, *_ = np.linalg.lstsq(cols[ok], 1.0 / heights[ok] ** 2, rcond=None)
+    return 1.0 / np.sqrt(cols @ coef)
+
+
 def dem_to_normal_map(src, dest, entry):
     """Derive a normal map from a DEM (a numeric gradient transform, not a
     format conversion). See normals_from_heights for the convention."""
+    import numpy as np
     from PIL import Image
 
     try:
@@ -268,6 +288,8 @@ def dem_to_normal_map(src, dest, entry):
         log(f"    ERROR {exc}")
         return False
     heights = heights * entry.get("height_scale", 1.0)
+    if entry.get("detrend") == "ellipsoid":
+        heights = np.where(valid, heights - ellipsoid_fit(heights, valid), 0.0)
     if valid.any():
         lo, hi = heights[valid].min(), heights[valid].max()
         log(f"    dem    {heights.shape[1]}x{heights.shape[0]}, {valid.mean():.0%} with data, "

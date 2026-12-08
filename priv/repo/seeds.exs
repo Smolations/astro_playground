@@ -65,6 +65,45 @@ defmodule Seeds.Tex do
   def schenk(spice_object, fields),
     do: insert(spice_object, Map.merge(@schenk, Map.new(fields)))
 
+  # Voyager 2 maps of the Uranian moons (USGS / T. Becker, via the JPL
+  # planetary maps), public domain, from NASA's 3D Resources. Southern
+  # hemispheres only; the north is black. `slug` is the resource page's name.
+  def voyager(spice_object, slug, fields) do
+    base = %{
+      source: "NASA 3D Resources — Caltech/JPL/USGS (Voyager 2)",
+      source_url: "https://science.nasa.gov/3d-resources/#{slug}/",
+      license: "Public Domain (NASA)",
+      attribution: "Caltech / JPL / USGS (T. Becker; Voyager 2)",
+      resolution: "1440x720"
+    }
+
+    insert(spice_object, Map.merge(base, Map.new(fields)))
+  end
+
+  # Stooke Small Bodies Maps (NASA PDS): public domain, but the PDS asks for
+  # the citation wherever they're used, so it is the attribution.
+  @stooke %{
+    source: "NASA PDS Small Bodies Node — Stooke Small Bodies Maps V3.0",
+    source_url: "https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.maps/",
+    license: "Public Domain (credit required)",
+    attribution: "Stooke, P., Stooke Small Bodies Maps V3.0, MULTI-SA-MULTI-6-STOOKEMAPS-V3.0, NASA PDS, 2015"
+  }
+
+  def stooke(spice_object, fields),
+    do: insert(spice_object, Map.merge(@stooke, Map.new(fields)))
+
+  # A NASA Photojournal map (public domain) via Wikimedia Commons.
+  def pia(spice_object, source, source_url, attribution, fields) do
+    base = %{
+      source: source,
+      source_url: source_url,
+      license: "Public Domain (NASA)",
+      attribution: attribution
+    }
+
+    insert(spice_object, Map.merge(base, Map.new(fields)))
+  end
+
   # `relief:` credits a normal map that comes from a different source than the
   # colour map (a public-domain elevation model; see TIER5 in manifest.py). It
   # is folded into the row's attribution and license, which the info panel
@@ -393,20 +432,42 @@ Seeds.Tex.usgs(triton, "Voyager 2", map: "triton_1k_color.jpg", fidelity: :parti
 # Saturn's mid-size icy moons — NASA public-domain ENHANCED-colour global
 # mosaics (Schenk 2014; exaggerated IR-GRN-UV, not true colour — the moons are
 # near-neutral gray). Colour is also the only route that covers Mimas at all.
-Seeds.Tex.schenk(mimas,     map: "mimas_2k_color.jpg",     fidelity: :real)
-Seeds.Tex.schenk(enceladus, map: "enceladus_2k_color.jpg", fidelity: :real)
+# Mimas, Enceladus and Rhea also get relief from global shape models: Gaskell's
+# Cassini SPC (PDS) and Bland et al. 2019 (USGS).
+Seeds.Tex.schenk(mimas,     map: "mimas_2k_color.jpg", normal: "mimas_2k_normal.png",
+  relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
+Seeds.Tex.schenk(enceladus, map: "enceladus_2k_color.jpg", normal: "enceladus_normal.png",
+  relief: "NASA / USGS (Cassini ISS shape model (Bland 2019))", fidelity: :real)
 Seeds.Tex.schenk(tethys,    map: "tethys_2k_color.jpg",    fidelity: :real)
 Seeds.Tex.schenk(dione,     map: "dione_2k_color.jpg",     fidelity: :real)
-Seeds.Tex.schenk(rhea,      map: "rhea_2k_color.jpg",      fidelity: :real)
+Seeds.Tex.schenk(rhea,      map: "rhea_2k_color.jpg", normal: "rhea_2k_normal.png",
+  relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
 Seeds.Tex.schenk(iapetus,   map: "iapetus_2k_color.jpg",   fidelity: :real)
 # Titan has no public-domain colour surface map — keep the grayscale 938 nm ISS
 # mosaic (coarse, haze-limited).
 Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_1k_grayscale.jpg", fidelity: :partial)
 
-# Deimos and Amalthea previously referenced textures we can no longer source
-# (no global USGS mosaic exists; see UNOBTAINABLE in tools/textures/manifest.py).
-# They render as bland spheres until a source is found, rather than pointing at
-# files that will 404.
+# Phoebe: the Cassini flyby map (black where unseen), with relief from its SPC
+# shape model; Phoebe is irregular, so the normals carry its shape.
+Seeds.Tex.pia(phoebe, "Wikimedia Commons — NASA/JPL/SSI (Cassini ISS, PIA07775)",
+  "https://commons.wikimedia.org/wiki/File:Phoebe_map_PIA07775_cropped.jpg",
+  "NASA / JPL / Space Science Institute (Cassini ISS)",
+  map: "phoebe_2k_gray.jpg", normal: "phoebe_2k_normal.png",
+  relief: "NASA / PSI (R. Gaskell, Cassini SPC)", resolution: "2048x1024", fidelity: :partial)
+
+# Deimos: Stooke's Viking + MRO photomosaic. Amalthea and Hyperion have no
+# photomosaic; Stooke's hand-drawn shaded relief is the only global map, so
+# it's :synthetic, with its shading baked in from one light direction.
+Seeds.Tex.stooke(deimos,   map: "deimos_2k_gray.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.stooke(amalthea, map: "amalthea_2k_relief.jpg", resolution: "2048x1024", fidelity: :synthetic)
+Seeds.Tex.stooke(hyperion, map: "hyperion_800x400_relief.jpg", resolution: "800x400", fidelity: :synthetic)
+
+# The Uranian moons (Voyager 2, 1986): southern hemispheres only.
+Seeds.Tex.voyager(miranda, "uranus---miranda", map: "miranda_1440x720_gray.jpg", fidelity: :partial)
+Seeds.Tex.voyager(ariel,   "uranus---ariel",   map: "ariel_1440x720_gray.jpg",   fidelity: :partial)
+Seeds.Tex.voyager(umbriel, "uranus---umbriel", map: "umbriel_1440x720_gray.jpg", fidelity: :partial)
+Seeds.Tex.voyager(titania, "uranus---titania", map: "titania_1440x720_gray.jpg", fidelity: :partial)
+Seeds.Tex.voyager(oberon,  "uranus---oberon",  map: "oberon_1440x720_gray.jpg",  fidelity: :partial)
 
 
 
