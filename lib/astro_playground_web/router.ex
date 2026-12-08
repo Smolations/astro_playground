@@ -57,6 +57,10 @@ defmodule AstroPlaygroundWeb.Router do
     end
 
     resources "/textures", TextureController, except: [:new, :edit]
+
+    get "/preferences", PreferenceController, :show
+    put "/preferences", PreferenceController, :update
+    delete "/preferences", PreferenceController, :delete
   end
 
 

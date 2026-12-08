@@ -411,4 +411,53 @@ defmodule AstroPlaygroundWeb.Schemas do
       additionalProperties: true
     })
   end
+  defmodule Preferences do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "Preferences",
+      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type, default, min/max/step, label, group, help) from priv/preferences.defaults.json.",
+      type: :object,
+      required: [:values, :saved, :schema],
+      properties: %{
+        values: %Schema{type: :object, additionalProperties: true, example: %{"time_scale" => 1, "sun_compression" => 0.25}},
+        saved: %Schema{type: :object, additionalProperties: true, example: %{"sun_compression" => 0.4}},
+        schema: %Schema{
+          type: :object,
+          additionalProperties: %Schema{
+            type: :object,
+            required: [:type, :default, :label],
+            properties: %{
+              type: %Schema{type: :string, enum: ["number", "boolean"]},
+              default: %Schema{oneOf: [%Schema{type: :number}, %Schema{type: :boolean}]},
+              min: %Schema{type: :number},
+              max: %Schema{type: :number},
+              step: %Schema{type: :number},
+              label: %Schema{type: :string},
+              group: %Schema{type: :string},
+              help: %Schema{type: :string}
+            }
+          }
+        }
+      }
+    })
+  end
+
+  defmodule PreferencesUpdate do
+    @moduledoc false
+    require OpenApiSpex
+    alias OpenApiSpex.Schema
+
+    OpenApiSpex.schema(%{
+      title: "PreferencesUpdate",
+      description: "Settings to save, as setting => value. Unlisted settings keep their current value.",
+      type: :object,
+      required: [:values],
+      properties: %{
+        values: %Schema{type: :object, additionalProperties: true, example: %{"sun_compression" => 0.4}}
+      }
+    })
+  end
 end

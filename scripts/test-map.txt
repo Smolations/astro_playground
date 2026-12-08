@@ -31,6 +31,9 @@ priv/kernels/*                            backend spice
 priv/repo/seeds.exs                       backend e2e:smoke
 priv/render_manifest.json                 backend e2e:smoke
 
+# Settings defaults (#30): read by the API and bundled into the SPA.
+priv/preferences.defaults.json            backend e2e:preferences,lighting,moonlight
+
 # The rest of the backend.
 lib/*                                     backend
 priv/*                                    backend

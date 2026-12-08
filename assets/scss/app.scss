@@ -117,3 +117,60 @@
     }
   }
 }
+
+// Settings button (#30), bottom-left: the one corner no view uses.
+.ui.button.settings_button {
+  position: fixed;
+  bottom: 8px;
+  left: 8px;
+  z-index: 10;
+}
+
+// Modals (the Settings dialog) dim everything, including the lil-gui panel,
+// which auto-places itself at z-index 1001.
+.ui.page.modals.dimmer {
+  z-index: 1100;
+}
+
+// The Settings dialog's generated form.
+.settings {
+  section + section {
+    margin-top: 1.2em;
+  }
+
+  .settings_field {
+    margin: 0.6em 0;
+  }
+
+  .setting_row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    label {
+      flex: 0 0 11em;
+      font-weight: bold;
+    }
+
+    input[type='range'] {
+      flex: 1;
+    }
+  }
+
+  .setting_value {
+    flex: 0 0 3em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .setting_help,
+  .settings_note {
+    color: rgba(0, 0, 0, 0.6);
+    font-size: 0.9em;
+  }
+
+  .setting_help {
+    margin-left: 11em;
+    padding-left: 10px;
+  }
+}

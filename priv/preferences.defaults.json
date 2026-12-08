@@ -1,0 +1,45 @@
+{
+  "about": "Every app setting: its default, valid range, and how the Settings dialog shows it (#30). The API (GET /api/preferences) merges these defaults with the user's saved overrides (the `preferences` table) at read time. So a fresh clone or `mix ecto.reset` falls back to exactly this file, and changing a default here reaches every user who hasn't overridden it. Add a setting by adding an entry here, then read it in the app with prefs.get(key).",
+  "settings": {
+    "time_scale": {
+      "type": "number",
+      "default": 1,
+      "min": 0.1,
+      "max": 10,
+      "step": 0.1,
+      "label": "Time scale",
+      "group": "Simulation",
+      "help": "Global simulation speed multiplier, shared by every animated view (the slider at the top of the system and body views)."
+    },
+    "sun_compression": {
+      "type": "number",
+      "default": 0.25,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "label": "Sunlight compression k",
+      "group": "Lighting",
+      "help": "In Compressed brightness mode, sunlight falls off as (1/r²)^k. 0 lights every body as if at 1 AU; 1 is the true inverse square."
+    },
+    "moonlight_gain": {
+      "type": "number",
+      "default": 0.18,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "label": "Moonlight strength",
+      "group": "Lighting",
+      "help": "Moonlight on Earth's night side at full moon, relative to sunlight (real moonlight is about 1e-6; this is stylised so it reads). It scales with the Moon's phase."
+    },
+    "earthshine_gain": {
+      "type": "number",
+      "default": 0.16,
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "label": "Earthshine strength",
+      "group": "Lighting",
+      "help": "Earthshine on the Moon's night side at full Earth (new moon), relative to sunlight. It scales with Earth's phase as seen from the Moon."
+    }
+  }
+}

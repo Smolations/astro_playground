@@ -13,45 +13,32 @@
 //
 // Both views offer every mode. They differ only in which mode is pre-selected
 // (DEFAULT_MODE), chosen for the best default look in that view. The exponent
-// k is one shared setting, persisted like the time scale, so a value tuned in
-// one view carries to the other and survives a reload. The mode is not
+// k is one shared setting (the `sun_compression` preference, #30), so a value
+// tuned in one view carries to the other and survives a reload. The mode is not
 // persisted: each view opens in its own default.
+
+import { get as getPref, set as setPref, getSchema } from '../../lib/preferences';
 
 export const AU_KM = 149597870.7;
 
 export const MODES = ['Showcase', 'Compressed', 'True'];
 export const DEFAULT_MODE = { system: 'Compressed', body: 'Showcase' };
 
-export const COMPRESSION_MIN = 0;
-export const COMPRESSION_MAX = 1;
-const COMPRESSION_DEFAULT = 0.25;
-const STORAGE_KEY = 'astro.sunCompression';
-
-function loadCompression() {
-  try {
-    const v = parseFloat(window.localStorage.getItem(STORAGE_KEY));
-    if (Number.isFinite(v)) return Math.min(COMPRESSION_MAX, Math.max(COMPRESSION_MIN, v));
-  } catch (e) {
-    // localStorage unavailable: fall through to the default.
-  }
-  return COMPRESSION_DEFAULT;
-}
-
-function saveCompression(v) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, String(v));
-  } catch (e) {
-    // Non-fatal: the in-memory value still applies this session.
-  }
-}
+const COMPRESSION_KEY = 'sun_compression';
+export const COMPRESSION_MIN = getSchema()[COMPRESSION_KEY].min;
+export const COMPRESSION_MAX = getSchema()[COMPRESSION_KEY].max;
 
 // Per-view brightness state. `view` is 'system' or 'body'.
+// `compression` reads and writes the shared preference, so this view's slider,
+// the Settings dialog and the other view all see one value.
 export function createSunlightSettings(view) {
-  return {
-    mode: DEFAULT_MODE[view] || 'Compressed',
-    compression: loadCompression(),
-    readout: '',
-  };
+  const settings = { mode: DEFAULT_MODE[view] || 'Compressed', readout: '' };
+  Object.defineProperty(settings, 'compression', {
+    enumerable: true,
+    get: () => getPref(COMPRESSION_KEY),
+    set: (v) => setPref(COMPRESSION_KEY, v),
+  });
+  return settings;
 }
 
 // Light-intensity multiplier for a body at `au` from the Sun.
@@ -90,10 +77,8 @@ export function addSunlightControls(gui, settings, onChange = () => {}) {
     syncSlider();
     onChange();
   });
-  slider.onChange((v) => {
-    saveCompression(v);
-    onChange();
-  });
+  // listen(): mirror changes made elsewhere (the Settings dialog).
+  slider.listen().onChange(() => onChange());
   // Move the slider below the mode dropdown (it was created first so the
   // dropdown's handler can reference it).
   folder.$children.appendChild(slider.domElement);

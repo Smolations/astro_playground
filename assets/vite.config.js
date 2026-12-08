@@ -16,6 +16,9 @@ export default defineConfig({
     // Allow access via the compose service hostname (container-to-container),
     // in addition to the default localhost. Dev-only.
     allowedHosts: ['assets', 'localhost'],
+    // The SPA bundles the committed settings file (priv/preferences.defaults.json,
+    // #30), which sits outside this root.
+    fs: { allow: ['.', '../priv/preferences.defaults.json'] },
     proxy: {
       '/api': { target: 'http://app:4000', changeOrigin: true },
     },
