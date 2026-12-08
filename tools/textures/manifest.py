@@ -244,33 +244,18 @@ TIER1 = [
 # Output filenames intentionally match the names already in the database.
 # ---------------------------------------------------------------------------
 TIER2 = [
-    _usgs("Phobos", 401,
-          f"{_CKAN}/ca781f2d-0e29-4560-a14e-1b41269c74a9/resource/"
-          "6c47165c-4094-4ff5-8a21-065deb4319d6/download/"
-          "phobos_me_src_mosaic_global_1024.jpg",
-          "phobos_1440x720_gray.jpg", "real", "Mars Express SRC"),
-    _usgs("Io", 501,
-          f"{_CKAN}/0fc15885-24ee-4d9d-9666-11de0667c10c/resource/"
-          "73d4c1f7-8c07-4b28-90ea-f47f7531c5ca/download/full.jpg",
+    # The full-resolution USGS GeoTIFFs (16 MB to 200 MB), area-averaged to
+    # 2K on fetch. The 1K JPEG previews of the same products came before.
+    _usgs("Phobos", 401, f"{_MOSAIC}/Phobos_ME_SRC_Mosaic_Global_16ppd.tif",
+          "phobos_2k_gray.jpg", "real", "Mars Express SRC"),
+    _usgs("Io", 501, f"{_MOSAIC}/Io_GalileoSSI-Voyager_Global_Mosaic_ClrMerge_1km.tif",
           "io_2k_color.jpg", "real", "Galileo SSI"),
-    _usgs("Europa", 502,
-          f"{_CKAN}/4080036f-afc5-422e-abe9-1c0c8e4f98ea/resource/"
-          "3647e7b3-425e-4dcf-951b-cc4a22fb0129/download/"
-          "europa_voyager_galileossi_global_mosaic_500m_1024.jpg",
-          "europa_2k_color.jpg", "real", "Voyager / Galileo SSI",
-          center_lon=180),
-    _usgs("Ganymede", 503,
-          f"{_CKAN}/e1422336-3291-4b65-b903-c942d53de073/resource/"
-          "eb32abd7-fee2-47d1-9f96-9d7d8824cc3a/download/"
-          "ganymede_voyager_galileossi_global_clrmosaic_1024.jpg",
-          "ganymede_1024x512_color.jpg", "real", "Voyager / Galileo SSI",
-          center_lon=180),
-    _usgs("Callisto", 504,
-          f"{_CKAN}/a80abd68-7ed9-440e-829a-76376779164f/resource/"
-          "ac628525-cb1c-4742-928b-5a0a60f372cd/download/"
-          "callisto_voyager_galileossi_global_mosaic_1024.jpg",
-          "callisto_1800x900_color.jpg", "real", "Voyager / Galileo SSI",
-          center_lon=180),
+    _usgs("Europa", 502, f"{_MOSAIC}/Europa_Voyager_GalileoSSI_global_mosaic_500m.tif",
+          "europa_2k_gray.jpg", "real", "Voyager / Galileo SSI", center_lon=180),
+    _usgs("Ganymede", 503, f"{_MOSAIC}/Ganymede_Voyager_GalileoSSI_Global_ClrMosaic_1435m.tif",
+          "ganymede_2k_color.jpg", "real", "Voyager / Galileo SSI", center_lon=180),
+    _usgs("Callisto", 504, f"{_MOSAIC}/Callisto_Voyager_GalileoSSI_global_mosaic_1km.tif",
+          "callisto_2k_gray.jpg", "real", "Voyager / Galileo SSI", center_lon=180),
     # New Horizons MVIC colour, PIA11707 (replaced the USGS 1K grayscale
     # LORRI mosaic). Sputnik Planitia is at the centre: centred on 180 (it
     # matches the USGS mosaic best at a half turn, r = 0.955). Black south of
@@ -294,11 +279,8 @@ TIER2 = [
 # map. The DEM is 154 MB; the fetch downsamples on read.
 # ---------------------------------------------------------------------------
 TIER3 = [
-    _usgs("Charon", 901,
-          f"{_CKAN}/93827f6c-8feb-42b6-98e6-b0ce57c7d2c8/resource/"
-          "1abf318c-3290-4aa0-932e-a34f32d7f6ad/download/"
-          "charon_newhorizons_global_mosaic_300m_jul2017_1024.jpg",
-          "charon_1k_color.jpg", "partial", "New Horizons LORRI/MVIC"),
+    _usgs("Charon", 901, f"{_MOSAIC}/Charon_NewHorizons_Global_Mosaic_300m_Jul2017_8bit.tif",
+          "charon_2k_gray.jpg", "partial", "New Horizons LORRI/MVIC"),
     # Schenk's Voyager 2 colour map, PIA18668 (600 m/px original): the same
     # map as the USGS 1K mosaic it replaced (r = 0.998, lon 0 at the centre),
     # at 2K. Colours "enhanced to bring out contrast but a close approximation

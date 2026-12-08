@@ -125,7 +125,7 @@ manifest source; `map:` / `normal:` / `emissive:` filenames and `fidelity:` must
 ```elixir
 Seeds.Tex.schenk(hyperion, map: "hyperion_2k_color.jpg", fidelity: :real)
 Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC",
-  map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
+  map: "charon_2k_gray.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
 ```
 
 The helper fills `source`/`source_url`/`license`/`attribution`/`resolution`; your

@@ -426,7 +426,7 @@ open items from the original project README.
 The processed images (`assets/static/images`, with their level-of-detail
 variants) **are committed** (#30), so a fresh clone renders without reaching a
 dozen external sources, some of which rename or move files. Unlike SPICE
-kernels they're small (about 13 MB). `SHA256SUMS` beside them records the
+kernels they're small (about 38 MB). `SHA256SUMS` beside them records the
 committed bytes (`cd assets/static/images && sha256sum -c SHA256SUMS`), and
 the texture tool (`tools/textures/fetch.py`) is the rebuild path: it rewrites
 the list on every run, `--verify` checks the images against it, and
@@ -439,6 +439,12 @@ table (`source`, `source_url`, `license`, `attribution`, `resolution`,
 The authoritative source going forward. Mission-derived, public domain, stable,
 citable. Products are GeoTIFF and often very large (Pluto's DEM is ~591 MB), so
 they require conversion and downscaling before a browser can use them.
+Io, Europa, Ganymede, Callisto, Charon and Phobos are fetched from the full
+GeoTIFFs and area-averaged to 2K; they used to come from USGS's 1K JPEG
+previews of the same products (each new map matches its predecessor best at
+0° shift, r ≥ 0.986; Io 0.857, whose colour merge also folds in Voyager
+data). Europa, Callisto, Charon and Phobos are grayscale, and their files
+are now named so (`*_2k_gray.jpg`).
 
 > Note: `astrogeology.usgs.gov` rejects unrecognised user agents with HTTP 403.
 > The fetch script sends a browser user-agent.

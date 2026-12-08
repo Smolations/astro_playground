@@ -414,19 +414,19 @@ Seeds.Tex.sss(mars,    map: "mars_2k_color.jpg", normal: "mars_2k_normal.png",
   relief: "NASA / GSFC (MGS MOLA)", fidelity: :real)
 
 # Phobos + Jovian moons (USGS mission mosaics).
-Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_1440x720_gray.jpg",
+Seeds.Tex.usgs(phobos,   "Mars Express SRC",      map: "phobos_2k_gray.jpg", resolution: "2048x1024",
   normal: "phobos_normal.png", relief: "NASA / USGS (Mars Express HRSC)", fidelity: :real)
-Seeds.Tex.usgs(io,       "Galileo SSI",           map: "io_2k_color.jpg",           fidelity: :real)
-Seeds.Tex.usgs(europa,   "Voyager / Galileo SSI", map: "europa_2k_color.jpg",       fidelity: :real)
-Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_1024x512_color.jpg", fidelity: :real)
-Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_1800x900_color.jpg", fidelity: :real)
+Seeds.Tex.usgs(io,       "Galileo SSI",           map: "io_2k_color.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(europa,   "Voyager / Galileo SSI", map: "europa_2k_gray.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(ganymede, "Voyager / Galileo SSI", map: "ganymede_2k_color.jpg", resolution: "2048x1024", fidelity: :real)
+Seeds.Tex.usgs(callisto, "Voyager / Galileo SSI", map: "callisto_2k_gray.jpg", resolution: "2048x1024", fidelity: :real)
 
 # Pluto system (New Horizons, 2015 — encounter hemisphere only).
 Seeds.Tex.pia(pluto, "NASA Photojournal — NASA/JHUAPL/SwRI (New Horizons MVIC, PIA11707)",
   "https://photojournal.jpl.nasa.gov/catalog/PIA11707", "NASA / JHUAPL / SwRI (New Horizons)",
   map: "pluto_2k_color.jpg", normal: "pluto_1k_normal.png", relief: "NASA / USGS (New Horizons DEM)",
   resolution: "2048x1024", fidelity: :partial)
-Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_1k_color.jpg", normal: "charon_1k_normal.png", fidelity: :partial)
+Seeds.Tex.usgs(charon, "New Horizons LORRI/MVIC", map: "charon_2k_gray.jpg", resolution: "2048x1024", normal: "charon_1k_normal.png", fidelity: :partial)
 
 # Triton (Voyager 2, 1989): Schenk's colour map; the north, dark at the
 # flyby, is black.
