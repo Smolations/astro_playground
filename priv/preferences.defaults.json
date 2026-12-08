@@ -49,7 +49,7 @@
       "step": 1,
       "label": "Mid tier from (px)",
       "group": "Level of detail",
-      "help": "A body switches from the far tier (64 px thumbnail, low-poly sphere) to the mid tier (512 px map) once its on-screen radius reaches this many device pixels. It drops back below 80% of it, so it doesn't flicker at the boundary."
+      "help": "A body switches from the far tier (64 px thumbnail, low-poly sphere) to the mid tier (512 px map) once its on-screen radius reaches this many device pixels. A 64 px thumbnail runs out of texels at about 16 px; 12 switches early, so detail arrives before it's missed. It drops back only below 80% of the threshold, so it doesn't flicker at the boundary."
     },
     "lod_near_px": {
       "type": "number",
