@@ -300,6 +300,83 @@
         "Ring brightness close to the planet's: the B ring about as bright as the disc, the Cassini Division a clear dark line.",
         "Badge: Synthetic (the ring map is Solar System Scope's, calibrated to the real ring radii)."
       ]
+    },
+    {
+      "goto": "@Tethys"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.faceLon(-129)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-tethys-odysseus",
+      "check": [
+        "Odysseus, the 445 km basin at 33°N 129°W, faces the camera (above the disc centre's latitude): colour and relief show the same basin in the same place.",
+        "Relief from the SPC band and polar caps, mosaicked: no seam or step at 55° or 42° latitude."
+      ]
+    },
+    {
+      "goto": "@Mimas"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.faceLon(-112)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-mimas-herschel",
+      "check": [
+        "Herschel (130 km, central peak) on the equator at 112°W faces the camera, low on the disc: the colour map's crater and the relief's bowl coincide."
+      ]
+    },
+    {
+      "goto": "@Dione"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.faceLon(90)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-dione-trailing",
+      "check": [
+        "Dione's trailing hemisphere (90°E): the bright wispy fractures and darker, browner colour sit on this side, not the leading one."
+      ]
+    },
+    {
+      "goto": "@Iapetus"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.faceLon(-90)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-iapetus-leading",
+      "check": [
+        "Iapetus' leading hemisphere (90°W): the dark Cassini Regio fills the disc, with brighter ice toward the north pole."
+      ]
     }
   ]
 }

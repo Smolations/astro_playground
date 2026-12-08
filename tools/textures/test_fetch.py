@@ -116,6 +116,48 @@ class ReadRawDem(unittest.TestCase):
         self.assertAlmostEqual(heights[:, 20:].mean(), 1000, delta=1)
 
 
+class MosaicDem(unittest.TestCase):
+    """An equatorial band (±30°, value 1) over a north polar stereographic cap
+    (to 20°N, value 2), on a 100 km sphere, 2° pixels."""
+
+    R = 100000.0
+
+    def tile(self, path, proj, bounds, size, value):
+        from osgeo import gdal, osr
+        x0, y0, x1, y1 = bounds
+        ds = gdal.GetDriverByName("GTiff").Create(path, size[0], size[1], 1, gdal.GDT_Float32)
+        ds.SetGeoTransform((x0, (x1 - x0) / size[0], 0, y1, 0, -(y1 - y0) / size[1]))
+        srs = osr.SpatialReference()
+        srs.ImportFromProj4(proj)
+        ds.SetProjection(srs.ExportToWkt())
+        band = ds.GetRasterBand(1)
+        band.SetNoDataValue(-3.4028227e38)
+        band.WriteArray(np.full((size[1], size[0]), value, "float32"))
+        ds.FlushCache()
+
+    def test_band_over_caps_on_one_global_grid(self):
+        import math
+        import tempfile
+        from osgeo import gdal
+        r = self.R
+        with tempfile.TemporaryDirectory() as tmp:
+            band, cap, out = (os.path.join(tmp, n) for n in ("band.tif", "cap.tif", "out.tif"))
+            self.tile(band, f"+proj=eqc +lon_0=180 +R={r} +units=m +no_defs",
+                      (-math.pi * r, -math.pi / 6 * r, math.pi * r, math.pi / 6 * r), (180, 30), 1)
+            rho = 2 * r * math.tan(math.radians(35))  # stereographic radius of 20°N
+            self.tile(cap, f"+proj=stere +lat_0=90 +lon_0=0 +k=1 +R={r} +units=m +no_defs",
+                      (-rho, -rho, rho, rho), (100, 100), 2)
+            fetch.mosaic_dem([cap, band], out)
+            ds = gdal.Open(out)
+            self.assertEqual((ds.RasterXSize, ds.RasterYSize), (180, 90))
+            a = ds.GetRasterBand(1).ReadAsArray()
+            row = lambda lat: int((90 - lat) / 2)  # noqa: E731
+            self.assertTrue((a[row(80)] == 2).all(), "the cap fills the north")
+            self.assertTrue((a[row(1)] == 1).all(), "the band fills the equator")
+            self.assertTrue((a[row(25)] == 1).all(), "the band wins where they overlap")
+            self.assertTrue((a[row(-60)] < -1e30).all(), "no tile: no data")
+
+
 class RollHalf(unittest.TestCase):
     def test_moves_the_180_centre_to_the_edges(self):
         im = Image.new("L", (8, 2), 0)

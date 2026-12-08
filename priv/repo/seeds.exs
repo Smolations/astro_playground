@@ -50,20 +50,19 @@ defmodule Seeds.Tex do
     insert(spice_object, Map.merge(base, Map.new(fields)))
   end
 
-  # NASA/Cassini enhanced-colour maps (P. Schenk 2014), public domain via
-  # Wikimedia Commons. Enhanced (exaggerated IR-GRN-UV) colour, not true colour —
-  # the moons are near-neutral gray; the exaggeration reveals real compositional
-  # differences. See tools/textures/manifest.py and BODIES.md.
+  # NASA/Cassini enhanced-colour maps (P. Schenk 2014, PIA18434-18439), public
+  # domain, from the NASA Photojournal. Enhanced (exaggerated IR-GRN-UV) colour,
+  # not true colour — the moons are near-neutral gray; the exaggeration reveals
+  # real compositional differences. See tools/textures/manifest.py and BODIES.md.
   @schenk %{
-    source: "Wikimedia Commons — NASA/JPL-Caltech/SSI/LPI (Cassini ISS)",
-    source_url: "https://commons.wikimedia.org/wiki/Category:Maps_of_Saturn's_moons",
+    source: "NASA Photojournal — NASA/JPL-Caltech/SSI/LPI (Cassini ISS)",
     license: "Public Domain (NASA)",
     attribution: "NASA / JPL-Caltech / SSI / LPI (enhanced colour, P. Schenk 2014)",
     resolution: "2048x1024"
   }
 
-  def schenk(spice_object, fields),
-    do: insert(spice_object, Map.merge(@schenk, Map.new(fields)))
+  def schenk(spice_object, pia, fields),
+    do: insert(spice_object, Map.merge(@schenk, Map.new([{:source_url, "https://photojournal.jpl.nasa.gov/catalog/#{pia}"} | fields])))
 
   # Voyager 2 maps of the Uranian moons (USGS / T. Becker, via the JPL
   # planetary maps), public domain, from NASA's 3D Resources. Southern
@@ -433,17 +432,19 @@ Seeds.Tex.usgs(triton, "Voyager 2", map: "triton_1k_color.jpg", fidelity: :parti
 # Saturn's mid-size icy moons — NASA public-domain ENHANCED-colour global
 # mosaics (Schenk 2014; exaggerated IR-GRN-UV, not true colour — the moons are
 # near-neutral gray). Colour is also the only route that covers Mimas at all.
-# Mimas, Enceladus and Rhea also get relief from global shape models: Gaskell's
-# Cassini SPC (PDS) and Bland et al. 2019 (USGS).
-Seeds.Tex.schenk(mimas,     map: "mimas_2k_color.jpg", normal: "mimas_2k_normal.png",
+# Mimas, Enceladus, Tethys, Dione and Rhea also get relief from global shape
+# models: Gaskell's Cassini SPC (PDS) and Bland et al. 2019 (USGS).
+Seeds.Tex.schenk(mimas, "PIA18437",     map: "mimas_2k_color.jpg", normal: "mimas_2k_normal.png",
   relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
-Seeds.Tex.schenk(enceladus, map: "enceladus_2k_color.jpg", normal: "enceladus_normal.png",
+Seeds.Tex.schenk(enceladus, "PIA18435", map: "enceladus_2k_color.jpg", normal: "enceladus_normal.png",
   relief: "NASA / USGS (Cassini ISS shape model (Bland 2019))", fidelity: :real)
-Seeds.Tex.schenk(tethys,    map: "tethys_2k_color.jpg",    fidelity: :real)
-Seeds.Tex.schenk(dione,     map: "dione_2k_color.jpg",     fidelity: :real)
-Seeds.Tex.schenk(rhea,      map: "rhea_2k_color.jpg", normal: "rhea_2k_normal.png",
+Seeds.Tex.schenk(tethys, "PIA18439",    map: "tethys_2k_color.jpg", normal: "tethys_2k_normal.png",
   relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
-Seeds.Tex.schenk(iapetus,   map: "iapetus_2k_color.jpg",   fidelity: :real)
+Seeds.Tex.schenk(dione, "PIA18434",     map: "dione_2k_color.jpg", normal: "dione_2k_normal.png",
+  relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
+Seeds.Tex.schenk(rhea, "PIA18438",      map: "rhea_2k_color.jpg", normal: "rhea_2k_normal.png",
+  relief: "NASA / PSI (R. Gaskell, Cassini SPC)", fidelity: :real)
+Seeds.Tex.schenk(iapetus, "PIA18436",   map: "iapetus_2k_color.jpg",   fidelity: :real)
 # Titan has no public-domain colour surface map — keep the grayscale 938 nm ISS
 # mosaic (coarse, haze-limited).
 Seeds.Tex.usgs(titan, "Cassini ISS", map: "titan_1k_grayscale.jpg", fidelity: :partial)
