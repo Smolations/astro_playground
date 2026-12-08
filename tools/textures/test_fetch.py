@@ -85,6 +85,21 @@ class NormalsFromHeights(unittest.TestCase):
         self.assertLess(n[32, 125][0], -0.01)
 
 
+class EllipsoidFit(unittest.TestCase):
+    def test_a_pure_ellipsoid_leaves_no_terrain(self):
+        h, w = 90, 180
+        lat = (0.5 - (np.arange(h) + 0.5) / h) * np.pi
+        lon = ((np.arange(w) + 0.5) / w) * 2 * np.pi
+        lon, lat = np.meshgrid(lon, lat)
+        a, b, c = 207.8e3, 196.7e3, 190.6e3  # Mimas
+        r = 1 / np.sqrt((np.cos(lat) * np.cos(lon) / a) ** 2 + (np.cos(lat) * np.sin(lon) / b) ** 2 + (np.sin(lat) / c) ** 2)
+        crater = bump(h, w, 45, 90, -3000.0, 3.0)
+        valid = np.ones((h, w), bool)
+        resid = r + crater - fetch.ellipsoid_fit(r + crater, valid)
+        self.assertLess(np.abs(resid - crater).max(), 150)  # the bulge (17 km) is gone
+        self.assertLess(resid[45, 90], -2500)               # the crater stays
+
+
 class ReadRawDem(unittest.TestCase):
     def test_averages_the_whole_raster_at_any_size(self):
         # A 3:2 size ratio, not an integer factor: every source row and

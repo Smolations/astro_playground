@@ -79,6 +79,7 @@ def _dem(body, spice_id, url, out, mission, radius_km, strength,
 
 
 _MOSAIC = "https://planetarymaps.usgs.gov/mosaic"
+_SPC_COLLECTIONS = "satellite-{}.cassini.shape-models-maps"
 
 
 # --- NASA/Cassini enhanced-colour maps, public domain via Wikimedia Commons ---
@@ -102,6 +103,67 @@ def _schenk(body, spice_id, path, out):
         "license": _SCHENK_LICENSE, "attribution": _SCHENK_ATTRIB,
         "fidelity": "real", "max_width": 2048, "from_dem": False,
     }
+
+
+# --- Voyager 2 maps of the Uranian moons, public domain (NASA 3D Resources) ---
+# USGS (Tammy Becker) mosaics from the JPL/Caltech planetary-maps set: grayscale,
+# southern hemisphere only (the north was in darkness at the 1986 flyby; it's
+# black). The same files are on Wikimedia Commons (PD-USGov-NASA), but Commons
+# rate-limits scripted downloads, so they come from NASA's host (byte-identical,
+# checked). Longitude 0 at the centre, east to the right: checked on Miranda,
+# whose three coronae (Arden 74E, Elsinore 257E, Inverness 326E) only fit
+# that way round.
+_VGR = "NASA 3D Resources — Caltech/JPL/USGS (Voyager 2)"
+_VGR_ATTRIB = "Caltech / JPL / USGS (T. Becker; Voyager 2)"
+
+
+def _voyager(body, spice_id, out):
+    slug = f"uranus---{body.lower()}"
+    return {
+        "body": body, "spice_id": spice_id, "kind": "color", "out": out,
+        "url": ("https://assets.science.nasa.gov/content/dam/science/cds/3d/resources/"
+                f"image/{slug}/Uranus%20-%20{body}.jpg"),
+        "source": _VGR,
+        "source_url": f"https://science.nasa.gov/3d-resources/{slug}/",
+        "license": "Public Domain (NASA)", "attribution": _VGR_ATTRIB,
+        "fidelity": "partial", "max_width": 1440, "from_dem": False,
+    }
+
+
+# --- Stooke Small Bodies Maps V3.0, NASA PDS Small Bodies Node -------------
+# "These maps are in the public domain but should not be used without proper
+# credit being given" (the PDS map guide), so the credit is the citation.
+# Simple cylindrical, longitude 0 at the centre.
+_STOOKE = "NASA PDS Small Bodies Node — Stooke Small Bodies Maps V3.0"
+_STOOKE_URL = "https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.maps/"
+_STOOKE_ATTRIB = ("Stooke, P., Stooke Small Bodies Maps V3.0, "
+                  "MULTI-SA-MULTI-6-STOOKEMAPS-V3.0, NASA PDS, 2015")
+
+
+def _stooke(body, spice_id, path, out, fidelity):
+    return {
+        "body": body, "spice_id": spice_id, "kind": "color", "out": out,
+        "url": f"https://sbnarchive.psi.edu/pds4/non_mission/small_bodies.stooke.maps/miscellaneous/{path}",
+        "source": _STOOKE, "source_url": _STOOKE_URL,
+        "license": "Public Domain (credit required)", "attribution": _STOOKE_ATTRIB,
+        "fidelity": fidelity, "max_width": 2048, "from_dem": False,
+    }
+
+
+# --- Cassini stereophotoclinometry (SPC) shape models, NASA PDS ------------
+# Gaskell's global radius maps (metres from the centre, 2222x1111, centred on
+# 180, east positive), published 2025.
+_SPC = "NASA PDS Small Bodies Node — Cassini SPC shape models and maps"
+_SPC_ATTRIB = "NASA / PSI (R. Gaskell, Cassini SPC)"
+
+
+def _spc(body, spice_id, collection, out, radius_km, strength, detrend="ellipsoid",
+         fidelity="real"):
+    base = f"https://sbnarchive.psi.edu/pds4/cassini/{collection}"
+    return _dem(body, spice_id, f"{base}/data/{body.lower()}_radius_g.tif", out,
+                "Cassini SPC", radius_km, strength, fidelity=fidelity, source=_SPC,
+                source_url=f"{base}/", attribution=_SPC_ATTRIB,
+                center_lon=180, **({"detrend": detrend} if detrend else {}))
 
 
 _CKAN = "https://astrogeology.usgs.gov/ckan/dataset"
@@ -301,6 +363,56 @@ TIER4 = [
 ]
 
 # ---------------------------------------------------------------------------
+# Tier 6 — bodies that were blank spheres (the map hunt after #40).
+#
+# The five Uranian moons (Voyager 2, southern hemispheres), Deimos (a real
+# Viking + MRO photomosaic), Phoebe (Cassini), and Amalthea and Hyperion,
+# whose only global maps are Stooke's hand-drawn shaded relief: `synthetic`,
+# with shading baked in from one light direction. Plus relief for the Saturn
+# moons with global shape models.
+# ---------------------------------------------------------------------------
+TIER6 = [
+    _voyager("Miranda", 705, "miranda_1440x720_gray.jpg"),
+    _voyager("Ariel", 701, "ariel_1440x720_gray.jpg"),
+    _voyager("Umbriel", 702, "umbriel_1440x720_gray.jpg"),
+    _voyager("Titania", 703, "titania_1440x720_gray.jpg"),
+    _voyager("Oberon", 704, "oberon_1440x720_gray.jpg"),
+
+    _stooke("Deimos", 402, "m2deimos/deimos_cyl_viking_mro.jpg", "deimos_2k_gray.jpg", "real"),
+    _stooke("Amalthea", 505, "j5amalthea/amalcyl.jpg", "amalthea_2k_relief.jpg", "synthetic"),
+    _stooke("Hyperion", 607, "s7hyperion/hyrelcyl.jpg", "hyperion_800x400_relief.jpg", "synthetic"),
+
+    # PIA07775, the June 2004 flyby: lon 0 at the centre (cross-correlated
+    # against the SPC albedo map, which is centred on 180). Black = no data.
+    {
+        "body": "Phoebe", "spice_id": 609, "kind": "color", "out": "phoebe_2k_gray.jpg",
+        "url": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Phoebe_map_PIA07775_cropped.jpg",
+        "source": "Wikimedia Commons — NASA/JPL/SSI (Cassini ISS, PIA07775)",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Phoebe_map_PIA07775_cropped.jpg",
+        "license": "Public Domain (NASA)",
+        "attribution": "NASA / JPL / Space Science Institute (Cassini ISS)",
+        "fidelity": "partial", "max_width": 2048, "from_dem": False,
+    },
+
+    _spc("Mimas", 601, _SPC_COLLECTIONS.format("mimas"), "mimas_2k_normal.png",
+         radius_km=198.2, strength=1.2),
+    _spc("Rhea", 605, _SPC_COLLECTIONS.format("rhea"), "rhea_2k_normal.png",
+         radius_km=763.5, strength=1.5),
+    # The SPC models resolve ~0.5 km, far finer than the Moon's 2K map, so
+    # they need little exaggeration. Phoebe is irregular: keep its shape in
+    # the normals, as with Phobos. (Its fidelity is the row's: the colour map
+    # is partial.)
+    _spc("Phoebe", 609, _SPC_COLLECTIONS.format("phoebe") + "_V1_0", "phoebe_2k_normal.png",
+         radius_km=106.5, strength=1.0, detrend=None, fidelity="partial"),
+    # USGS (Bland et al. 2019): heights in metres, centred on 180, 92% coverage.
+    _dem("Enceladus", 602,
+         f"{_MOSAIC}/Enceladus/enceladus_cassini_iss_shapemodel_bland_2019/"
+         "enceladus_2019pm_topography.tif",
+         "enceladus_normal.png", "Cassini ISS shape model (Bland 2019)",
+         radius_km=252.1, strength=2.5, center_lon=180),
+]
+
+# ---------------------------------------------------------------------------
 # Full-resolution USGS sources, recorded but NOT fetched by default — these
 # are hundreds of MB to multiple GB. Use --tier hires deliberately.
 # ---------------------------------------------------------------------------
@@ -324,24 +436,25 @@ HIRES_NOTES = {
 }
 
 # Bodies with NO obtainable raster, documented so nobody re-researches them:
-#   Ariel, Umbriel, Titania, Oberon, Miranda - USGS holds only Voyager control
-#     -network tables and PDFs for these; no texture or DEM raster exists.
-#   Deimos, Amalthea, Thebe, Adrastea, Metis, Nereid, Nix, Hydra, Kerberos,
-#     Styx - never resolved well enough for a global map.
-#   Hyperion, Phoebe - no global mosaic; Hyperion is a chaotic irregular and
-#     Phoebe has only partial flyby coverage. (Mimas has no USGS grayscale
-#     mosaic but IS covered by the Schenk enhanced-colour map in TIER4.)
+#   Thebe, Adrastea, Metis, Nereid, Kerberos, Styx - never resolved well
+#     enough for a global map.
+#   Nix, Hydra - only hobbyist "manual projection" maps (CC BY-SA, Askaniy),
+#     not mission products; not used.
 #   Helene, Telesto, Calypso, Methone, Polydeuces - tiny co-orbitals, no map.
+# (The Uranian moons, Deimos, Amalthea, Hyperion and Phoebe were listed here
+# until the TIER6 hunt; USGS's own Uranian products are a PDF airbrush map
+# (I-1920) and unreleased stereo topography.)
+# No global DEM exists for Ganymede, Europa, Callisto, Triton or Iapetus.
+# Dione and Tethys have SPC models split into an equatorial band and polar
+# files, and Titan's is a 269 MB RADAR archive: not yet wired.
 UNOBTAINABLE = [
-    "Ariel", "Umbriel", "Titania", "Oberon", "Miranda", "Deimos", "Amalthea",
     "Thebe", "Adrastea", "Metis", "Nereid", "Nix", "Hydra", "Kerberos", "Styx",
-    "Hyperion", "Phoebe", "Helene", "Telesto", "Calypso", "Methone",
-    "Polydeuces",
+    "Helene", "Telesto", "Calypso", "Methone", "Polydeuces",
 ]
 
 
 def all_entries():
-    return TIER1 + TIER2 + TIER3 + TIER4 + TIER5
+    return TIER1 + TIER2 + TIER3 + TIER4 + TIER5 + TIER6
 
 
-TIERS = {"1": TIER1, "2": TIER2, "3": TIER3, "4": TIER4, "5": TIER5}
+TIERS = {"1": TIER1, "2": TIER2, "3": TIER3, "4": TIER4, "5": TIER5, "6": TIER6}

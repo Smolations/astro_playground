@@ -35,15 +35,16 @@ built on real ephemerides should not quietly present fiction as measurement.
 
 ## Summary
 
-Of **33 physical bodies** tracked (plus 10 barycenters, which have no surface):
+Of **47 physical bodies** tracked (plus 10 barycenters, which have no surface),
+**34 carry a texture** (from `priv/repo/seeds.exs`):
 
-- **13** have a genuine, substantially complete global colour mosaic.
-- **5** have only a synthetic composite — the gas/ice giants and the Sun, which
-  have no solid surface to map.
-- **6** have real but partial (hemisphere-only) coverage.
-- **9** have nothing usable — small moons that were never resolved.
-- **8** have a real global DEM suitable for normal maps; **4** more have partial
-  DEMs. Everything else has, at best, a crude triaxial shape model.
+- **17** `real`: a genuine, substantially complete map.
+- **10** `partial`: real mission data with large gaps (hemisphere-only flybys).
+- **7** `synthetic`: the Sun and the four giants (no solid surface to map),
+  plus Amalthea and Hyperion, whose only global maps are hand-drawn relief.
+- **13** have nothing usable: small moons never resolved, listed in
+  `UNOBTAINABLE` in `tools/textures/manifest.py`.
+- **12** have a normal map for relief (see *Relief* below).
 
 Normal maps are far scarcer than colour maps. Notably **Io, Ganymede and
 Callisto have excellent colour but no usable global topography.**
@@ -173,7 +174,9 @@ Surprisingly well imaged for a 22 km rock, thanks to Mars Express.
 The weakest body in the inner solar system. No dedicated global mosaic was
 found; the standard imagery traces to a single 1977 Viking pass.
 
-- **Texture:** best available is Viking-era (NASA Photojournal PIA00301) — `partial`
+- **Texture:** Stooke's global photomosaic (Viking plus MRO HiRISE), from the
+  PDS Stooke Small Bodies Maps V3.0 — `real`, grayscale (`deimos_2k_gray.jpg`).
+  Public domain with a required citation, which is the row's attribution.
 - **Normal source:** no verified downloadable shape model.
 
 ---
@@ -209,7 +212,10 @@ A gas giant: the "surface" is cloud tops. USGS does not map it.
 - **Normal source:** ❌ none found.
 
 ### Amalthea — SPICE `505` — satellite
-- **Texture:** ❌ none usable — best Galileo frames are ~5.4 km/px partial disks.
+- **Texture:** Stooke's **hand-drawn shaded-relief** map (PDS Stooke Small
+  Bodies Maps) — `synthetic`. It is drawn from the Galileo and Voyager frames
+  (~5.4 km/px partial disks), so it's an interpretation, not a photomosaic,
+  and its shading is baked in from one light direction.
 - **Normal source:** triaxial shape model only (Thomas et al. 1998, ~125×79×64 km).
 
 ### Thebe `514`, Adrastea `515`, Metis `516` — satellites
@@ -244,9 +250,21 @@ Commons; `real`). These are exaggerated IR-GRN-UV composites, not true colour �
 the moons are near-neutral gray to the eye — so the provenance panel says so.
 Colour is also the only route that covers **Mimas** at all (USGS has no Mimas
 photomosaic). **Titan** has no public-domain colour surface map, so it keeps the
-USGS grayscale 938 nm ISS mosaic (`partial` — coarse, haze-limited). **Hyperion,
-Phoebe** and the five co-orbitals have no global map at all — bland procedural
-ellipsoids. The ring/inner
+USGS grayscale 938 nm ISS mosaic (`partial` — coarse, haze-limited).
+**Phoebe** uses the Cassini flyby map PIA07775 (`partial`: black where
+unseen; lon 0 at the centre, confirmed by cross-correlating it with the SPC
+albedo map). **Hyperion** has only Stooke's hand-drawn shaded relief
+(`synthetic`, shading baked in). The five co-orbitals have no global map.
+
+**Relief:** Mimas, Rhea and Phoebe get normal maps from Gaskell's Cassini
+stereophotoclinometry radius maps (PDS, 2025), and Enceladus from Bland et
+al. 2019 (USGS; 93% coverage, with some gridding ripple). For the round moons
+the best-fit ellipsoid is subtracted first, so their bulk shape isn't painted
+on a sphere as shading; Phoebe, irregular, keeps its shape (as Phobos does).
+Herschel lands at 112°W on Mimas and Tirawa at 151°W 34°N on Rhea, as they
+should. Dione and Tethys have SPC models too, split into an equatorial band
+and polar files: not wired yet. Titan's RADAR topography (269 MB, mostly
+interpolated) isn't either. The ring/inner
 shepherds (Janus, Epimetheus, Atlas, Prometheus, Pandora, Pan, …) are not in
 `sat427` and stay untracked. Saturn's rings remain a separate, unmodelled
 rendering problem.
@@ -255,7 +273,15 @@ rendering problem.
 
 ## The Uranus system
 
-Everything here traces to a **single Voyager 2 flyby in January 1986**. Uranus'
+Everything here traces to a **single Voyager 2 flyby in January 1986**.
+All five moons now carry the USGS (Tammy Becker) Voyager mosaics from the
+JPL/Caltech planetary-maps set, public domain, from NASA's 3D Resources
+(also on Wikimedia Commons, which rate-limits scripted downloads):
+grayscale, southern hemisphere only, the unseen north black. USGS's own
+products are a PDF airbrush map (I-1920) and unreleased stereo topography, so
+these are the usable rasters. Their centre longitude isn't stated; on Miranda
+the three coronae (Arden 74°E, Elsinore 257°E, Inverness 326°E) only fit lon
+0 at the centre with east to the right, and the set shares one convention. Uranus'
 extreme axial tilt meant the northern hemispheres of its moons were in darkness
 during the encounter, so roughly half of every Uranian moon has *never been
 seen by anything*. All five are `partial`, permanently, until a new mission goes.
@@ -269,28 +295,29 @@ seen by anything*. All five are `partial`, permanently, until a new mission goes
 ### Miranda — SPICE `705` — satellite
 The most visually spectacular of the group — giant fault scarps and coronae.
 
-- **Texture:** Voyager 2 mosaic ~560–740 m/px (NASA PIA00043) — `partial`
-- **Normal source:** Schenk stereo DEM ~250 m/px ✅ (best of the Uranian moons)
+- **Texture:** USGS/JPL Voyager 2 mosaic (`miranda_1440x720_gray.jpg`) — `partial`
+- **Normal source:** Schenk stereo DEM ~250 m/px, listed by USGS as unreleased.
 - **Caveat:** only the southern crescent was seen close up.
 
 ### Ariel — SPICE `701` — satellite
-- **Texture:** Voyager 2, ~2.4 km/px — `partial`
-- **Normal source:** Schenk & Moore (2020) stereo DEM ~1 km/px ✅ (southern only)
+- **Texture:** USGS/JPL Voyager 2 mosaic, ~2.4 km/px (`ariel_1440x720_gray.jpg`) — `partial`
+- **Normal source:** Schenk & Moore (2020) stereo DEM ~1 km/px (southern only);
+  no public raster found.
 - **Caveat:** only ~35–40% imaged.
 
 ### Titania — SPICE `703` — satellite
-- **Texture:** USGS southern-hemisphere photomosaic ~3.4 km/px — `partial`
-- **Normal source:** Schenk stereo DEM ✅ (partial)
+- **Texture:** USGS/JPL Voyager 2 mosaic, ~3.4 km/px (`titania_1440x720_gray.jpg`) — `partial`
+- **Normal source:** Schenk stereo DEM (partial), listed by USGS as unreleased.
 - **Caveat:** ~40% imaged, only ~24% at mapping quality.
 
 ### Umbriel — SPICE `702` — satellite
-- **Texture:** USGS southern-hemisphere photomosaic ~5.2 km/px — `partial`
+- **Texture:** USGS/JPL Voyager 2 mosaic, ~5.2 km/px (`umbriel_1440x720_gray.jpg`) — `partial`
 - **Normal source:** ❌ none — no useful stereo/DEM is constructible; only crude
   limb profiles.
 - **Caveat:** worst of the five (~20% at mapping quality).
 
 ### Oberon — SPICE `704` — satellite
-- **Texture:** USGS southern-hemisphere photomosaic ~6 km/px — `partial`
+- **Texture:** USGS/JPL Voyager 2 mosaic, ~6 km/px, blurry (`oberon_1440x720_gray.jpg`) — `partial`
 - **Normal source:** ❌ limb profile only (which is how its 11 km mountain was found).
 - **Caveat:** ~40% imaged, ~25% at mapping quality.
 
@@ -406,12 +433,16 @@ returns and its maps prove better than the USGS equivalents.
 
 ## Known gaps, in priority order
 
-1. **Charon** — full 300 m colour mosaic *and* matching DEM, both live. Easiest high-quality win available.
-2. **Triton** — 600 m global mosaic (mind the `GlobalFill` caveat).
-3. **Miranda** — best Uranian moon data: good mosaic plus the group's best DEM.
-4. **Ariel, Titania** — partial mosaics, each with a real partial DEM.
-5. **Umbriel, Oberon** — colour only; no usable DEM.
-6. **Saturn's moons** — tracked (ephemeris via `sat427.bsp`); seven now textured: the six mid-size icy moons (Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus) use NASA-PD enhanced-colour Cassini mosaics (Schenk 2014), Titan the grayscale 938 nm mosaic (`partial`). Remaining gaps: a true-colour Titan surface map (only ambiguous/CC-BY sources exist), and Hyperion/Phoebe/co-orbitals (no global map).
-7. **Normal maps generally** — done for every body with a usable global DEM (#40; see *Relief*). The rest wait on topography that doesn't exist yet as a public raster.
-8. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx** — procedural ellipsoids; no real imagery exists.
-9. **Nereid** — skip.
+1. **Saturn's rings** — not modelled. Solar System Scope publishes a CC BY 4.0
+   radial colour/transparency profile (`2k_saturn_ring_alpha.png`); it needs
+   ring geometry and shadows.
+2. **Dione and Tethys relief** — Cassini SPC models exist, split into an
+   equatorial band and polar files.
+3. **Colour for Pluto and Triton** — NASA PD global colour maps exist (PIA11707
+   Pluto MVIC, PIA18668 Triton by Schenk); their projections and how
+   "enhanced" they are need checking before they replace the current maps.
+4. **Titan** — no public-domain colour surface map; RADAR topography is a 269 MB
+   archive, mostly interpolated.
+5. **Uranian relief** — Schenk's stereo DEMs aren't released.
+6. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx, Nereid and the
+   co-orbitals** — no real imagery exists; they stay plain spheres.

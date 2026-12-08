@@ -1,81 +1,253 @@
 {
-  "about": "Surface maps (#40): orientation and relief. Each landmark shot pins the instant (from SPICE) when the landmark is near local noon and puts the camera over it, so it sits lit at the centre of the disc. A map half a turn out shows the opposite hemisphere instead. The relief shots put the terminator in view, where relief shows most, at the default Relief strength. tools/textures/test_landmarks.py checks the same landmarks in the image files; these check them on the rendered body.",
+  "about": "Surface maps (#40): orientation and relief. Each landmark shot pins the instant (from SPICE) when the landmark is near local noon and puts the camera over it, so it sits lit at the centre of the disc. A map half a turn out shows the opposite hemisphere instead. The relief shots put the terminator in view, where relief shows most, at the default Relief strength. tools/textures/test_landmarks.py checks the same landmarks in the image files; these check them on the rendered body. The body-view shots (Miranda, Deimos, Phoebe, Hyperion) check maps for bodies that were blank spheres before the map hunt, and Mimas checks the SPC relief.",
   "steps": [
-    { "goto": "@Pluto Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.pin('2026-01-02T05:00:00')" },
-    { "eval": "probe.lookAtPoint('Pluto', 25, 175, 3.2)" },
-    { "shot": "pluto-heart",
+    {
+      "goto": "@Pluto Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-02T05:00:00')"
+    },
+    {
+      "eval": "probe.lookAtPoint('Pluto', 25, 175, 3.2)"
+    },
+    {
+      "shot": "pluto-heart",
       "check": [
         "Sputnik Planitia, the smooth, bright western lobe of Pluto's heart (Tombaugh Regio), fills the centre of the disc.",
         "That is the hemisphere facing away from Charon (sub-Charon longitude is 0), as on the real Pluto: Charon, if in view, is small and beyond Pluto's limb.",
         "Dark, rugged terrain (Cthulhu) along the left (west) limb, the heart's bright eastern lobe to the right.",
         "Relief from the New Horizons DEM shows on the encounter hemisphere (mountains along the heart's western edge); the poorly imaged south is smooth, not cliffs."
-      ] },
-
-    { "goto": "@Jupiter Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.pin('2026-01-04T12:40:00')" },
-    { "eval": "probe.lookAtPoint('Callisto', 15, -56, 3.2)" },
-    { "shot": "callisto-valhalla",
+      ]
+    },
+    {
+      "goto": "@Jupiter Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-04T12:40:00')"
+    },
+    {
+      "eval": "probe.lookAtPoint('Callisto', 15, -56, 3.2)"
+    },
+    {
+      "shot": "callisto-valhalla",
       "check": [
         "Valhalla, Callisto's huge multi-ring basin, is at the centre: a bright central patch about a tenth of the disc across, ringed by faint arcs.",
         "No vertical seam through the disc where the map was rolled."
-      ] },
-    { "eval": "probe.pin('2026-01-01T23:50:00')" },
-    { "eval": "probe.lookAtPoint('Europa', 0, 90, 3.2)" },
-    { "shot": "europa-trailing",
+      ]
+    },
+    {
+      "eval": "probe.pin('2026-01-01T23:50:00')"
+    },
+    {
+      "eval": "probe.lookAtPoint('Europa', 0, 90, 3.2)"
+    },
+    {
+      "shot": "europa-trailing",
       "check": [
         "Europa's trailing hemisphere, centred on 90°E (270°W): darker and redder (sulfur from Io), crossed by dark lineae.",
         "The opposite, leading hemisphere is the bright, bland one; it must not be this one."
-      ] },
-
-    { "goto": "@Saturn Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.pin('2026-01-06T11:10:00')" },
-    { "eval": "probe.lookAtPoint('Titan', -10, -100, 3.2)" },
-    { "shot": "titan-xanadu",
+      ]
+    },
+    {
+      "goto": "@Saturn Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-06T11:10:00')"
+    },
+    {
+      "eval": "probe.lookAtPoint('Titan', -10, -100, 3.2)"
+    },
+    {
+      "shot": "titan-xanadu",
       "check": [
         "Xanadu, Titan's bright continent, fills the centre of the disc.",
         "The dark dune seas (Shangri-La, Belet) are at the limbs, not the centre."
-      ] },
-
-    { "goto": "@Earth Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.lookOffSun('Luna', 80, 3.2)" },
-    { "shot": "moon-relief",
+      ]
+    },
+    {
+      "goto": "@Earth Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.lookOffSun('Luna', 80, 3.2)"
+    },
+    {
+      "shot": "moon-relief",
       "check": [
         "Craters near the terminator cast shading consistent with the Sun: each crater's sunward inner wall is dark and its far inner wall bright.",
         "The maria are smooth, the highlands rough; no seam at longitude 180 and no streaks near the poles."
-      ] },
-
-    { "goto": "@Mars Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.pin('2026-01-20T04:00:00')" },
-    { "eval": "probe.lookAtPoint('Mars', 10, -110, 3.2)" },
-    { "shot": "mars-tharsis-morning",
+      ]
+    },
+    {
+      "goto": "@Mars Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pin('2026-01-20T04:00:00')"
+    },
+    {
+      "eval": "probe.lookAtPoint('Mars', 10, -110, 3.2)"
+    },
+    {
+      "shot": "mars-tharsis-morning",
       "check": [
         "Martian morning over Tharsis (the Sun is to the east, at right): Olympus Mons upper left and the three Tharsis volcanoes in a diagonal line, each with a bright east flank and a dark west flank.",
         "Valles Marineris runs east from Tharsis as a dark, shadowed gash.",
         "The relief sits on the matching colour features (the volcanoes on their dark summit spots), not offset from them."
-      ] },
-
-    { "goto": "@Mercury Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.lookOffSun('Mercury', 75, 3.2)" },
-    { "shot": "mercury-relief",
+      ]
+    },
+    {
+      "goto": "@Mercury Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.lookOffSun('Mercury', 75, 3.2)"
+    },
+    {
+      "shot": "mercury-relief",
       "check": [
         "Cratered relief from the MESSENGER DEM, lit consistently with the Sun, and strongest towards the terminator.",
         "Crater relief lines up with the craters in the colour map."
-      ] },
-
-    { "goto": "@Pluto Barycenter" },
-    { "waitFor": "probe.ready('system')", "timeout": 60000 },
-    { "eval": "probe.lookOffSun('Charon', 70, 3.2)" },
-    { "shot": "charon-relief",
+      ]
+    },
+    {
+      "goto": "@Pluto Barycenter"
+    },
+    {
+      "waitFor": "probe.ready('system')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.lookOffSun('Charon', 70, 3.2)"
+    },
+    {
+      "shot": "charon-relief",
       "check": [
         "Charon's encounter hemisphere: the Serenity and Mandjet chasmata cross it as shaded canyons, and Vulcan Planitia to their south is smoother.",
         "Where the DEM has no data, the surface is smooth: no cliff along the coverage edge."
-      ] }
+      ]
+    },
+    {
+      "goto": "@Miranda"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "eval": "(() => { const c = __astro.camera, r = c.position.length(); c.position.set(0, -0.35 * r, -0.94 * r); __astro.controls.update(); return probe.settle(); })()"
+    },
+    {
+      "shot": "body-miranda",
+      "check": [
+        "Seen from below the south pole: Miranda's Voyager 2 mosaic fills the southern hemisphere (grooved coronae, a bright chevron), and the unseen north, toward the limb, is black, not invented.",
+        "No seam down the middle of the disc; the black/mapped boundary is the irregular Voyager coverage edge, not a straight line at the equator.",
+        "Badge: Partial."
+      ]
+    },
+    {
+      "goto": "@Deimos"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-deimos",
+      "check": [
+        "Deimos' Viking + MRO photomosaic: a smooth, softly cratered grey surface (it's mantled in regolith), no black gaps.",
+        "Badge: Real imagery."
+      ]
+    },
+    {
+      "goto": "@Phoebe"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-phoebe",
+      "check": [
+        "Phoebe's Cassini map: dark, heavily cratered, with black where the flyby didn't see; the relief (from its SPC shape model) makes the big craters read as hollows and gives the limb a lumpy look.",
+        "Badge: Partial."
+      ]
+    },
+    {
+      "goto": "@Hyperion"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.pinSpin(0)"
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-hyperion",
+      "check": [
+        "Hyperion's hand-drawn relief map: sponge-like craters. Its shading is baked into the map, so it can disagree with the key light; that's why it's labelled synthetic.",
+        "Badge: Synthetic."
+      ]
+    },
+    {
+      "goto": "@Mimas"
+    },
+    {
+      "waitFor": "probe.ready('body')",
+      "timeout": 60000
+    },
+    {
+      "eval": "probe.settle()"
+    },
+    {
+      "shot": "body-mimas",
+      "check": [
+        "Mimas' craters (relief from the Cassini SPC shape model) shade with the key light, sharpest toward the terminator; Herschel, if on this side, is a deep bowl with a central peak.",
+        "No large-scale banding or a lopsided terminator: the moon's triaxial bulge was subtracted, so only terrain shows."
+      ]
+    }
   ]
 }

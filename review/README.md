@@ -25,7 +25,7 @@ A review never fails the test run. The verdict is a judgement.
 |---|---|
 | `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. Then moonlight and earthshine at full, quarter and new moons, plus the crescent Moon's ashen glow, and terrain relief at 3x over the Himalayas at sunrise. |
 | `system.json` | Earth, Jupiter (with ellipse guides), Saturn and Pluto overviews, pinned 20 days into the window so the trails show, plus a Moon Focus close-up. |
-| `maps.json` | Surface maps (#40): landmarks at local noon at the disc centre (Pluto's heart, Callisto's Valhalla, Europa's trailing hemisphere, Titan's Xanadu), and relief at the terminator on the Moon, Mars (Tharsis at morning), Mercury and Charon. |
+| `maps.json` | Surface maps (#40): landmarks at local noon at the disc centre (Pluto's heart, Callisto's Valhalla, Europa's trailing hemisphere, Titan's Xanadu), and relief at the terminator on the Moon, Mars (Tharsis at morning), Mercury and Charon. Then body views of bodies first mapped in the hunt: Miranda (from below, its mapped south), Deimos, Phoebe, Hyperion, and Mimas' SPC relief. |
 | `body.json` | The single-body showcase for Earth, the Moon, Jupiter, Saturn, the Sun and Pluto, with the spin pinned at 0. Then Earth swept east–west and toward a pole. |
 
 ## Walking a review

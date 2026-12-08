@@ -477,7 +477,7 @@ Revival directions: (1) findability markers ✅ · (2) moon systems ✅ (Earth,
 Jupiter, Mars, Saturn, Pluto, Uranus, Neptune — every system with available
 ephemeris; Saturn's 14 named moons from `sat427.bsp`, six textured with NASA
 public-domain enhanced-colour Cassini mosaics — Titan stays grayscale, and
-Hyperion/Phoebe/the five co-orbitals stay bland) · (3) **Sun + planets finale**
+the five co-orbitals stay bland; the map hunt after #40 added the five Uranian moons (Voyager 2, southern hemispheres), Deimos, Phoebe, and hand-drawn `synthetic` maps for Amalthea and Hyperion, plus SPC relief for Mimas, Rhea, Phoebe and Enceladus — see `BODIES.md`) · (3) **Sun + planets finale**
 — forces the deferred true-vs-exaggerated **scale toggle** (issue #4,
 intentionally held).
 
