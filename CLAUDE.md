@@ -266,6 +266,10 @@ closer system view. One metric: a body's on-screen radius in device pixels
 - **Night lights.** Earth's night lights are near-tier only. Below it the
   emissive slot holds a black 1×1 texture (`NO_LIGHTS`), so the patched shader
   never changes.
+- **Terrain relief.** Normal maps (Earth, Charon) are near-tier only too. Their
+  strength is the `relief_strength` setting (0–3, default 1), applied each
+  frame in both views. At the closest zoom, 1 is subtle; 2–3 make mountains
+  read on a phone.
 - **Settings.** The thresholds, the tier cap (`lod_max_tier`), the segments per
   tier and the overlay (`lod_overlay`: per-body tier/px/segments, frame time and
   estimated texture memory, bottom-right) are all settings, read live.
@@ -326,6 +330,12 @@ docker compose exec -e MIX_ENV=test app mix test                  # unit + reque
 docker compose exec -e MIX_ENV=test app mix test --include spice  # + SPICE truth tests (needs kernels, ~4s)
 ```
 
+- **No fixed waits in render specs.** Wait on a condition: `waitFor`, or
+  `probe.settle()` after moving the camera (Focus dolly done, camera still,
+  level of detail settled). Every `shot` settles first. `probe.pin` jumps the
+  view's 40-day ephemeris window when the date is outside it, and throws if the
+  clock or any buffer (the Sun's included) still doesn't cover the instant, so
+  a test can't silently measure the wrong moment.
 - **Request specs** (`test/astro_playground_web/requests/`) send real requests
   to **literal paths** through the full endpoint and assert on status plus the
   decoded JSON. Don't call controller functions, and don't use route helpers

@@ -9,6 +9,7 @@ import util from '../three/util';
 import simSettings, { clearBaseEtPerWallSecond } from '../three/lib/sim-settings';
 import { exposeForTests } from '../three/lib/test-hook';
 import { BodyLod, loadTierSet, lodMonitor, projectedRadiusPx } from '../three/lib/lod';
+import { get as getPref } from '../lib/preferences';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
 
 
@@ -292,6 +293,7 @@ export default class SpheroidModel extends React.Component {
 
       controls.update();
       this.lod.update(projectedRadiusPx(this[_body].radius, bodyCentre, camera, renderer.domElement.height));
+      this[_body].mesh.material.normalScale.setScalar(getPref('relief_strength'));
 
       // Render the scene/camera combination
       renderer.render(scene, camera);

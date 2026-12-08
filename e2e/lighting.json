@@ -9,11 +9,11 @@
       "assert": "/^1\\/2\\d of Earth's \\(5\\.\\d\\d AU\\)$/.test(__astro.model.sunlight.readout)" },
 
     { "select": ["Brightness", "Showcase"] },
-    { "wait": 300 },
+    { "eval": "probe.frames(3)" },
     { "eval": "(window.base = probe.light())" },
 
     { "select": ["Brightness", "True"] },
-    { "wait": 300 },
+    { "eval": "probe.frames(3)" },
     { "name": "True: Sun light falls off as 1/r²",
       "assert": "probe.light().sun / base.sun * probe.light().au ** 2", "approx": 1, "tol": 0.002 },
     { "name": "True: ambient falls off with it (same lit:dark contrast)",
@@ -23,7 +23,7 @@
 
     { "select": ["Brightness", "Compressed"] },
     { "set": ["Compression k", 0.5] },
-    { "wait": 300 },
+    { "eval": "probe.frames(3)" },
     { "name": "Compressed, k = 0.5: (1/r²)^0.5 = 1/r",
       "assert": "probe.light().sun / base.sun * probe.light().au", "approx": 1, "tol": 0.002 },
     { "name": "k is saved to the server",
@@ -35,7 +35,7 @@
     { "name": "body view opens in Showcase", "assert": "probe.light().mode", "equals": "Showcase" },
     { "name": "Showcase: lit as if at 1 AU", "assert": "probe.light().sun", "approx": 1, "tol": 1e-9 },
     { "select": ["Brightness", "True"] },
-    { "wait": 300 },
+    { "eval": "probe.frames(3)" },
     { "name": "body view, True: key light is 1/r² at Earth's distance today",
       "assert": "probe.light().sun * probe.light().au ** 2", "approx": 1, "tol": 0.002 }
   ]

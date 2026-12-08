@@ -491,7 +491,6 @@ export default class BarycenterModel extends React.Component {
         color: 0xffffff,
         roughness: 1,
         metalness: 0.05,
-        normalScale: new THREE.Vector2(0.5, 0.5), // same relief as the body view
       });
       const reflected = REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id)) || null;
       const nightLights = !!(body.texture && body.texture.emissive);
@@ -752,6 +751,7 @@ export default class BarycenterModel extends React.Component {
         orbit.updateTrail(this.et);
         if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
         lod.update(projectedRadiusPx(worldRadius, pos, camera, viewportHeight));
+        mesh.material.normalScale.setScalar(getPref('relief_strength'));
 
         // Spin about the true pole at the real rate, phased off the same
         // ephemeris clock as the orbit. Compose tilt ∘ spin: spin is about the

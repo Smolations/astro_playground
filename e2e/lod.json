@@ -1,5 +1,5 @@
 {
-  "about": "Level of detail (#30): each body's tier follows its on-screen radius (far: 64 px thumbnail, mid: 512 px map, near: full map plus night lights and normal map), with hysteresis at the boundaries, live settings, freed textures on a drop, and both views. Leaving a view stops its render loop and frees its textures. Sizes assume the default 1000x800 viewport and fov 70: a body d radii away is about 571/d px.",
+  "about": "Level of detail (#30): each body's tier follows its on-screen radius (far: 64 px thumbnail, mid: 512 px map, near: full map plus night lights and normal map), with hysteresis at the boundaries, live settings, freed textures on a drop, terrain relief, and both views. Leaving a view stops its render loop and frees its textures. Sizes assume the default 1000x800 viewport and fov 70: a body d radii away is about 571/d px.",
   "steps": [
     { "goto": "@Earth Barycenter" },
     { "waitFor": "probe.ready('system')", "timeout": 60000 },
@@ -41,6 +41,15 @@
     { "shot": "lod-overlay" },
     { "eval": "__astroPrefs.set('lod_overlay', false)" },
 
+    { "log": "Terrain relief (the normal map's strength), at a sunrise over the Himalayas where it shows most." },
+    { "eval": "probe.pin('2026-01-20T01:50:00')" },
+    { "eval": "probe.lookAtPoint('Earth', 30, 86, 3)" },
+    { "eval": "(__astroPrefs.set('relief_strength', 0), probe.frames(3)).then(() => { window.flat = probe.snapshot(); window.flat2 = probe.snapshot(); return 1; })" },
+    { "eval": "(__astroPrefs.set('relief_strength', 3), probe.frames(3)).then(() => { window.bumpy = probe.snapshot(); return 1; })" },
+    { "name": "relief: the setting reaches the material", "assert": "__astro.model.orbits.find(e => e.body.name === 'Earth').mesh.material.normalScale.x", "equals": 3 },
+    { "name": "relief: the same frame renders identically (the comparison is sound)", "assert": "probe.meanDiff(flat, flat2)", "equals": 0 },
+    { "name": "relief: 3x visibly changes the picture (measured ~0.07 per channel over the frame)", "assert": "probe.meanDiff(flat, bumpy)", "min": 0.035 },
+
     { "log": "Leaving the system view inside the app (no reload) must stop it and free its textures." },
     { "eval": "(window.oldModel = __astro.model, oldModel.guiSettings.animate = true, fetch('/api/home_manifest').then(r => r.json()).then(m => { const b = m.systems.flatMap(s => s.bodies).find(b => b.name === 'Earth'); history.pushState({}, '', b.route); dispatchEvent(new PopStateEvent('popstate')); }))" },
     { "waitFor": "probe.ready('body')", "timeout": 60000 },
@@ -50,6 +59,7 @@
     { "eval": "probe.lodSettle()" },
     { "name": "body view opens near: full map, normal map", "assert": "(l => [l.tier, l.map, l.normalMap])(probe.lod())",
       "equals": ["near", "/images/earth_daymap_2k_color.jpg", true] },
+    { "name": "body view uses the relief setting too", "assert": "__astro.model.lod.mesh.material.normalScale.x", "equals": 3 },
     { "eval": "(__astro.camera.position.multiplyScalar(20), __astro.controls.update(), probe.lodSettle())" },
     { "name": "body view zoomed out (as far as the controls allow) leaves near, for a variant map",
       "assert": "(l => l.tier !== 'near' && l.map.startsWith('/images/lod/'))(probe.lod())" },

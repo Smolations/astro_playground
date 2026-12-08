@@ -41,6 +41,16 @@
       "group": "Lighting",
       "help": "Earthshine on the Moon's night side at full Earth (new moon), relative to sunlight. It scales with Earth's phase as seen from the Moon."
     },
+    "relief_strength": {
+      "type": "number",
+      "default": 1,
+      "min": 0,
+      "max": 3,
+      "step": 0.1,
+      "label": "Terrain relief",
+      "group": "Lighting",
+      "help": "Strength of the terrain shading from a body's normal map (Earth, Charon), near tier only. 1 is the map as made; above 1 exaggerates mountains so they read on small screens; 0 turns it off. It shows most in low light near the terminator."
+    },
     "lod_mid_px": {
       "type": "number",
       "default": 12,

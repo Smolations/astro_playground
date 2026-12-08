@@ -15,7 +15,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-earth",
@@ -38,7 +38,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-luna",
@@ -60,7 +60,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-jupiter",
@@ -83,7 +83,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-saturn",
@@ -106,7 +106,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-sun",
@@ -129,7 +129,7 @@
       "eval": "probe.pinSpin(0)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-pluto",
@@ -160,7 +160,7 @@
       ]
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-earth-swept-east",
@@ -179,7 +179,7 @@
       ]
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "body-earth-swept-north",

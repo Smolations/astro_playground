@@ -23,7 +23,7 @@ A review never fails the test run. The verdict is a judgement.
 
 | Set | Shots |
 |---|---|
-| `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. Then moonlight and earthshine at full, quarter and new moons, plus the crescent Moon's ashen glow. |
+| `daynight.json` | Earth in the system view at 2026-01-01T00:00 UTC, swept about two perpendicular axes: sunward, dawn quarter, night, dusk quarter, north pole, south pole. Then moonlight and earthshine at full, quarter and new moons, plus the crescent Moon's ashen glow, and terrain relief at 3x over the Himalayas at sunrise. |
 | `system.json` | Earth, Jupiter (with ellipse guides), Saturn and Pluto overviews, pinned 20 days into the window so the trails show, plus a Moon Focus close-up. |
 | `body.json` | The single-body showcase for Earth, the Moon, Jupiter, Saturn, the Sun and Pluto, with the spin pinned at 0. Then Earth swept east–west and toward a pole. |
 
@@ -78,4 +78,5 @@ A feature that's only partly checkable automatically says so here.
 | Orbits, trails, guides, markers | `controls`: the trail follows the orbit across a jump; `smoke`: finite positions | **Partly:** `system`, smooth arcs, coplanarity, framing, marker legibility |
 | Single-body showcase view | `smoke`; `lighting` (Showcase = 1 AU, True = 1/r²) | **Mostly eyes:** `body`, consistent framing and tilt, seams, provenance badges |
 | Textures and provenance badges | none | **Eyes only:** `body` |
+| Terrain relief (normal maps) | `lod`: the setting reaches both views and changes the picture (pixels) | **Partly:** `daynight` earth-relief-himalaya, that it reads as terrain, with no artifacts |
 | API contract | backend suite (#33) | none |

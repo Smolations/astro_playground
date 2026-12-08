@@ -1,5 +1,5 @@
 {
-  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically.",
+  "about": "Earth's day/night in the system view, pinned at 2026-01-01T00:00 UTC and swept about two perpendicular axes. At that instant SPICE puts the subsolar point at about 179\u00b0W, 23\u00b0S: northern winter, local noon on the date line. Each 400 px horizontal drag is a 90\u00b0 turn east\u2013west around Earth; the vertical drags tilt toward a pole. Tier 1 (e2e/physics.json, e2e/controls.json) already proves the subsolar point to 0.5\u00b0 and the lights gate numerically; this set is for what only eyes can judge: seams, terminator softness, and whether it looks right. The last five shots cover moonlight and earthshine (#28 item 5) at 2026 lunar phases. Each is viewed from the anti-Sun side, or from Earth for the crescent; e2e/moonlight.json proves the phase and direction numerically. The final shot shows terrain relief at 3x (the Terrain relief setting) over the Himalayas at sunrise.",
   "tags": [
     "daynight",
     "system",
@@ -24,13 +24,13 @@
       ]
     },
     {
-      "wait": 500
+      "eval": "probe.settle()"
     },
     {
       "gui": "Focus body"
     },
     {
-      "wait": 1500
+      "eval": "probe.settle()"
     },
     {
       "wheel": [
@@ -40,7 +40,7 @@
       ]
     },
     {
-      "wait": 800
+      "eval": "probe.settle()"
     },
     {
       "drag": [
@@ -51,7 +51,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-sunward",
@@ -78,7 +78,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-east-quarter",
@@ -105,7 +105,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-night",
@@ -131,7 +131,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-west-quarter",
@@ -166,7 +166,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-north-pole",
@@ -191,7 +191,7 @@
       ]
     },
     {
-      "wait": 400
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-south-pole",
@@ -214,7 +214,7 @@
       "eval": "probe.look('Earth', 'antisun', 3.2)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-night-full-moon",
@@ -237,7 +237,7 @@
       "eval": "probe.look('Earth', 'antisun', 3.2)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-night-quarter-moon",
@@ -259,7 +259,7 @@
       "eval": "probe.look('Earth', 'antisun', 3.2)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "earth-night-new-moon",
@@ -281,7 +281,7 @@
       "eval": "probe.look('Luna', 'Earth', 3.2)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "moon-crescent-earthshine",
@@ -304,7 +304,7 @@
       "eval": "probe.look('Luna', 'antisun', 3.2)"
     },
     {
-      "wait": 300
+      "eval": "probe.settle()"
     },
     {
       "shot": "moon-night-quarter",
@@ -318,6 +318,32 @@
         "The Moon's night side at last quarter (Earth is half-lit, seen from the Moon): faint earthshine on the LEFT half, the near side facing Earth, with Mare Crisium near the left limb.",
         "The right half (the far side, facing away from Earth) is black."
       ]
+    },
+    {
+      "eval": "probe.pin('2026-01-20T01:50:00')"
+    },
+    {
+      "eval": "__astroPrefs.set('relief_strength', 3)"
+    },
+    {
+      "eval": "probe.lookAtPoint('Earth', 30, 86, 3)"
+    },
+    {
+      "shot": "earth-relief-himalaya",
+      "clip": [
+        400,
+        400,
+        800,
+        800
+      ],
+      "check": [
+        "Terrain relief at 3x (the Settings maximum), sunrise over the Himalayas: the Tibetan Plateau and the Himalayan front show shading in the low light, not a flat image.",
+        "No seams, banding or speckle from the normal map, including along the terminator and the coastlines.",
+        "Relief shading agrees with the light: slopes facing the Sun (east, at sunrise) are brighter than those facing away."
+      ]
+    },
+    {
+      "eval": "__astroPrefs.set('relief_strength', 1)"
     }
   ]
 }

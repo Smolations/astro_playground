@@ -23,13 +23,13 @@
       ]
     },
     {
-      "wait": 500
+      "eval": "probe.settle()"
     },
     {
       "gui": "Focus body"
     },
     {
-      "wait": 1500
+      "eval": "probe.settle()"
     },
     {
       "name": "Focus frames the Moon at 4.5 radii",
@@ -56,7 +56,7 @@
       ]
     },
     {
-      "wait": 800
+      "eval": "probe.settle()"
     },
     {
       "name": "a hard zoom-in stops at the cap",

@@ -137,7 +137,8 @@ export default class Spheroid extends AstroGroup {
     const geometry = new THREE.SphereGeometry( yRadius, 64, 64 );
 
     // Maps normally arrive later, through level of detail; the scales apply
-    // whenever a displacement or normal map is set.
+    // whenever a displacement or normal map is set. The body view sets the
+    // normal scale each frame from the relief_strength setting.
     const matOpts = {
       color: 0xffffff,
       metalness: 0.1,

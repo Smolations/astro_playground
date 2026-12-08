@@ -40,6 +40,31 @@
     await frames(2); // let swapped textures reach the screen
   };
 
+  // Wait until the picture is stable: a Focus dolly has finished, the camera
+  // has stopped moving relative to its target (OrbitControls damping after a
+  // drag or wheel), and level of detail has settled. The driver runs it before
+  // every shot; specs call it after moving the camera instead of a fixed wait.
+  const settle = async (timeoutMs = 30000) => {
+    const t0 = performance.now();
+    const late = () => {
+      if (performance.now() - t0 > timeoutMs) throw new Error('the view did not settle');
+    };
+    const { model: m, camera, controls } = h();
+    while (m._focus || m._focusRequested) {
+      late();
+      await frames(1);
+    }
+    const last = camera.position.clone().sub(controls.target);
+    for (let still = 0; still < 3; ) {
+      late();
+      await frames(1);
+      const offset = camera.position.clone().sub(controls.target);
+      still = offset.distanceTo(last) <= 1e-6 * Math.max(offset.length(), 1e-9) ? still + 1 : 0;
+      last.copy(offset);
+    }
+    await lodSettle(Math.max(1000, timeoutMs - (performance.now() - t0)));
+  };
+
   const post = (path, body) =>
     fetch(path, {
       method: 'POST',
@@ -108,7 +133,7 @@
     controls.target.copy(c);
     camera.position.copy(place(c, sun, r));
     controls.update();
-    await lodSettle();
+    await settle();
     m.sunLight.visible = false;
     if (hideAmbient) m.ambientLight.visible = false;
     await frames(3);
@@ -151,6 +176,7 @@
     separation,
 
     lodSettle,
+    settle,
 
     // Level of detail of `body` (system view; omit it in the body view): the
     // tier shown, the tier wanted, on-screen radius (px), sphere segments, and
@@ -196,13 +222,30 @@
     // Ephemeris time of a UTC string, from the API (SPICE str2et).
     etOf: async (utc) => (await post('/api/get_state', { date: utc })).et,
 
-    // Pause the system view's clock at a UTC instant inside the loaded window.
+    // Pause the system view's clock at a UTC instant. Outside the loaded
+    // ephemeris window (40 days from the view's start), the view first jumps
+    // its window there, as Now does. Then every buffer (each body's and the
+    // Sun's) must cover the instant and the clock must hold; otherwise throw,
+    // because a silently clamped pin measures the wrong moment.
     pin: async (utc) => {
       const m = h().model;
       m.guiSettings.animate = false;
-      m.et = await window.probe.etOf(utc);
+      const et = await window.probe.etOf(utc);
+      const buffers = () => [...(m.orbits || []).map((e) => e.orbit), m.sunOrbit].filter(Boolean);
+      const covers = (o) => {
+        const b = o.bounds();
+        return b && et >= b.startEt && et <= b.endEt;
+      };
+      if (!buffers().every(covers)) await m.jumpTo(utc);
+      m.et = et;
       syncGui();
       await frames(3);
+      const short = buffers().filter((o) => !covers(o)).length;
+      if (Math.abs(m.et - et) > 1 || short) {
+        throw new Error(
+          `pin(${utc}): clock at et ${m.et.toFixed(0)}, ${short} buffer(s) don't cover it; no ephemeris loaded for that time`
+        );
+      }
       return m.et;
     },
 
@@ -326,9 +369,49 @@
       controls.target.copy(c);
       camera.position.copy(c).addScaledVector(dir.normalize(), radii * e.worldRadius);
       controls.update();
-      await frames(3);
-      await lodSettle();
+      await settle();
       return camera.position.distanceTo(c) / e.worldRadius;
+    },
+
+    // Follow `body` and put the camera `radii` body radii out over the surface
+    // point at lat/lon (deg, east positive), so that point is at the centre of
+    // the view. Texture lon 0 is local +X, north +Y, 90°E −Z (see renderedLonLat).
+    lookAtPoint: async (body, lat, lon, radii = 3) => {
+      const { model: m, camera, controls, THREE } = h();
+      m.guiSettings.follow = body;
+      syncGui();
+      await frames(3);
+      const e = entry(body);
+      const r = Math.PI / 180;
+      const dir = new THREE.Vector3(
+        Math.cos(lat * r) * Math.cos(lon * r),
+        Math.sin(lat * r),
+        -Math.cos(lat * r) * Math.sin(lon * r)
+      ).applyQuaternion(e.mesh.quaternion);
+      const c = e.orbit.positionAtEt(m.et);
+      controls.target.copy(c);
+      camera.position.copy(c).addScaledVector(dir, radii * e.worldRadius);
+      controls.update();
+      await settle();
+      return camera.position.distanceTo(c) / e.worldRadius;
+    },
+
+    // Render the view now and return its pixels (RGBA, bottom row first).
+    // Keep it in a window variable; don't return it from an eval step.
+    snapshot: () => {
+      const { renderer, scene, camera } = h();
+      renderer.render(scene, camera);
+      const gl = renderer.getContext();
+      const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+      gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    },
+
+    // Mean absolute difference per channel between two snapshots (0–255).
+    meanDiff: (a, b) => {
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+      return sum / a.length;
     },
 
     // Reflected light (moonlight / earthshine) on `body` at a pinned instant,
