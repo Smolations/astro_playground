@@ -1,0 +1,37 @@
+{
+  "about": "Relief derived from elevation models (#40). The near tier carries each body's normal map (Mars, the Moon and Pluto in the system view; Phobos in the body view), and the relief shades the right way: Olympus Mons on a Martian morning (the Sun 60° east of it, from SPICE) gets a brighter east flank and a darker west flank when relief is turned up. A normal map with a swapped or flipped axis would get one of these wrong. Thresholds are about half the measured margins (r+g+b, default 1000x800 viewport).",
+  "steps": [
+    { "goto": "@Mars Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "eval": "probe.pin('2026-01-20T04:00:00')" },
+    { "eval": "probe.lookAtPoint('Mars', 18.65, -133.8, 3)" },
+    { "eval": "probe.lodSettle()" },
+    { "name": "Mars near: its MOLA normal map is on", "assert": "(l => [l.tier, l.normalMap])(probe.lod('Mars'))", "equals": ["near", true] },
+
+    { "eval": "(__astroPrefs.set('relief_strength', 0), probe.frames(3)).then(() => { window.flat = probe.snapshot(); return 1; })" },
+    { "eval": "(__astroPrefs.set('relief_strength', 3), probe.frames(3)).then(() => { window.bumpy = probe.snapshot(); return 1; })" },
+    { "eval": "window.flank = (lon) => probe.surfaceBrightness(bumpy, 'Mars', 18.65, lon) - probe.surfaceBrightness(flat, 'Mars', 18.65, lon)" },
+    { "name": "Olympus Mons' east flank, facing the morning Sun, brightens", "assert": "flank(-129.8)", "min": 20 },
+    { "name": "its west flank, facing away, darkens", "assert": "flank(-137.8)", "max": -45 },
+    { "eval": "__astroPrefs.set('relief_strength', 1)" },
+
+    { "goto": "@Earth Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "eval": "probe.lookAtPoint('Luna', -20, -95, 3)" },
+    { "eval": "probe.lodSettle()" },
+    { "name": "Moon near: its LOLA normal map is on", "assert": "(l => [l.tier, l.normalMap])(probe.lod('Luna'))", "equals": ["near", true] },
+
+    { "goto": "@Pluto Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 60000 },
+    { "eval": "probe.lookAtPoint('Pluto', 20, 175, 3)" },
+    { "eval": "probe.lodSettle()" },
+    { "name": "Pluto near: normal map on", "assert": "(l => [l.tier, l.normalMap])(probe.lod('Pluto'))", "equals": ["near", true] },
+    { "name": "Pluto: no level-of-detail mismatch", "assert": "probe.lodMismatches()", "equals": [] },
+
+    { "log": "Phobos is too small to reach near in the system view (the camera keeps a minimum gap from the surface), so check it in the body view, which opens near." },
+    { "goto": "@Phobos" },
+    { "waitFor": "probe.ready('body')", "timeout": 60000 },
+    { "eval": "probe.lodSettle()" },
+    { "name": "Phobos body view: its HRSC normal map is on", "assert": "(l => [l.tier, l.normalMap])(probe.lod())", "equals": ["near", true] }
+  ]
+}

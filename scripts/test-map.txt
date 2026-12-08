@@ -4,7 +4,7 @@
 # <glob>  <suite> [<suite> ...]
 #   glob   bash pattern matched against the repo-relative path; * spans
 #          directories
-#   suite  backend | spice | e2e | e2e:<thread>[,<thread>] |
+#   suite  backend | spice | textures | e2e | e2e:<thread>[,<thread>] |
 #          review | review:<set>[,<set>] | -  (nothing to run)
 #          {stem} expands to the file's name without its extension, so a
 #          changed e2e/smoke.json runs just e2e:smoke.
@@ -51,7 +51,10 @@ assets/js/three/*                         e2e review:system,body,daynight
 assets/js/components/BarycenterModel.jsx  e2e review:system,daynight
 assets/js/components/SpheroidModel.jsx    e2e review:body
 assets/js/components/ThreeModel.jsx       e2e review:system,body
-tools/textures/*                          e2e:smoke review:body,system,daynight
+tools/textures/*                          textures e2e:smoke,relief review:maps,body,system,daynight
+
+# The committed maps (#30): are they the right way round, and do they load?
+assets/static/images/*                    textures e2e:smoke,relief review:maps,body,system
 
 # The rest of the SPA (UI, routing, controls): assertions only.
 assets/*                                  e2e

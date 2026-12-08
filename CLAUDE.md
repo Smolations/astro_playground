@@ -38,6 +38,7 @@ docker compose exec app <cmd>                  # run in the live app container
 docker compose run --rm textures --tier 1      # texture tooling (behind "tools" profile)
 docker compose run --rm textures --variants    # rebuild the LoD map variants only
 docker compose run --rm textures --verify      # committed images match SHA256SUMS?
+docker compose run --rm textures --tier 5      # relief: re-derive normal maps from DEMs (~1.3 GB of downloads)
 ```
 
 `mix ecto.setup` runs `priv/repo/seeds.exs`, which **downloads ~1.8 GB of NAIF
@@ -281,10 +282,21 @@ closer system view. One metric: a body's on-screen radius in device pixels
 - **Night lights.** Earth's night lights are near-tier only. Below it the
   emissive slot holds a black 1×1 texture (`NO_LIGHTS`), so the patched shader
   never changes.
-- **Terrain relief.** Normal maps (Earth, Charon) are near-tier only too. Their
+- **Terrain relief.** Normal maps are near-tier only too. Their
   strength is the `relief_strength` setting (0–3, default 1), applied each
   frame in both views. At the closest zoom, 1 is subtle; 2–3 make mountains
-  read on a phone.
+  read on a phone. Earth's comes ready-made; Mercury, Venus, the Moon, Mars,
+  Phobos, Pluto and Charon have maps **derived from public-domain DEMs** by
+  the texture tool (#40, `normals_from_heights` in `tools/textures/fetch.py`):
+  area-averaged, physical slopes with cos(lat) spacing, OpenGL convention
+  (red east, green north), no-data drawn flat, and a baked exaggeration
+  (`strength` in the manifest, TIER5). Phobos is too small to reach near in
+  the system view (the camera keeps a minimum surface gap); the body view
+  shows it.
+- **Longitude convention.** Texture centre = lon 0. Many USGS/PDS products
+  centre on 180; the manifest marks them `center_lon: 180` and the tool rolls
+  them half a map. `tools/textures/test_landmarks.py` checks real landmarks
+  (Pluto's heart at 175°E, Valhalla, Xanadu, Olympus Mons...) in the files.
 - **Ocean glint (#28 item 4).** Earth's specular map (white = water) rides in
   the roughness slot, near tier only (`three/lib/ocean-glint.js`): a shader
   patch mixes the material's roughness (land, matte) with a smoother water
@@ -357,10 +369,11 @@ scripts/test.sh backend spice    # explicit suites; also e2e:<thread>, review:<s
 |---|---|---|
 | `backend` | `mix test`: unit tests, request specs, mix task tests | ~1 s |
 | `spice` | `mix test --only spice`: SPICE truth tests | ~4 s, needs kernels |
+| `textures` | `tools/textures/test_*.py`: the map maths (normals, recentring, DEM resampling) and landmark checks on the committed images | ~5 s |
 | `e2e` | Tier 1 headless assertions (`e2e/*.json`, see `e2e/README.md`) | ~10 s per scene; smoke is ~1 min |
 | `review` | Tier 2 shots + per-shot checklists (`review/*.json`, see `review/README.md`) | ~2 min, plus judgement |
 
-`backend`, `spice` and `e2e` fail the run; `review` never does. Review prints a
+`backend`, `spice`, `textures` and `e2e` fail the run; `review` never does. Review prints a
 contact sheet (`tmp/review/<stamp>/index.html`) and a `report.md` to walk.
 **Use the change-based default.** Don't run the review for changes that can't
 affect rendering (the map already skips it). When a change touches the

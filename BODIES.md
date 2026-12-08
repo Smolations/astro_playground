@@ -17,7 +17,8 @@ that matter for rendering:
 - **Texture** — the colour/albedo map wrapped around the sphere.
 - **Normal source** — a DEM (digital elevation model) or shape model that can
   be converted into a normal/bump map for surface relief. USGS publishes DEMs,
-  not normal maps; the conversion is ours to do.
+  not normal maps; the conversion is ours to do. **Shipped** marks the bodies
+  that have one (see *Relief* below).
 
 **Fidelity** is recorded per texture in the database (`textures.fidelity`) and
 is the honest part of this project:
@@ -47,6 +48,28 @@ Of **33 physical bodies** tracked (plus 10 barycenters, which have no surface):
 Normal maps are far scarcer than colour maps. Notably **Io, Ganymede and
 Callisto have excellent colour but no usable global topography.**
 
+### Relief (#40)
+
+Eight bodies ship a normal map: Earth's is Solar System Scope's own, and seven
+are **derived** by `tools/textures/fetch.py` from public-domain elevation
+models: Mercury, Venus, the Moon, Mars, Phobos, Pluto and Charon. The tool
+area-averages the DEM down to the texture's size and takes physical slopes
+(metres per metre, from the body's radius, with east-west spacing shrinking by
+cos(latitude)). It encodes them in three.js' convention (red = east, green =
+north, blue = up). A DEM's no-data texels are drawn flat, not as a cliff.
+
+Real slopes at a 2K texel (about 5 km on the Moon) are a few degrees and
+vanish even at a terminator, so each map bakes in an exaggeration
+(`strength` in the manifest, usually 4×), and the **Relief strength** setting
+scales it again at runtime. The relief is real; its height is stylised.
+Where the colour map comes from Solar System Scope and the relief from NASA or
+USGS, the texture row credits both (`relief:` in `seeds.exs`).
+
+Several USGS and PDS products put longitude 180 at the image centre; the app
+expects 0 there. The manifest marks those (`center_lon: 180`) and the tool
+rolls them by half a map. Before #40, Europa, Ganymede, Callisto, Pluto and
+Titan were all half a turn out: Pluto's heart faced Charon instead of away.
+
 ---
 
 ## The Sun
@@ -70,7 +93,8 @@ unused glow-shader (`getGlowSphere`) intended for exactly this.
 Extremely well mapped by MESSENGER (2011–2015).
 
 - **Texture:** USGS MESSENGER MDIS global colour mosaic, 665 m/px — `real`
-- **Normal source:** USGS MESSENGER global DEM, 665 m/px ✅
+- **Normal source:** USGS MESSENGER global DEM, 665 m/px ✅ **shipped**
+  (`mercury_2k_normal.png`)
 - **Caveat:** ~97–99% coverage; minor polar gaps.
 
 ### Venus — SPICE `299` — planet
@@ -80,7 +104,9 @@ It shows roughness and slope, not colour. Rendering it as if it were a
 photograph is a small scientific lie we should at least label.
 
 - **Texture:** USGS Magellan C3-MDIR global mosaic, ~2 km/px — `real` (radar)
-- **Normal source:** Magellan GTDR/GEDR radar altimetry ✅
+- **Normal source:** Magellan GTDR/GEDR radar altimetry ✅ **shipped**
+  (`venus_2k_normal.png`, from the USGS 4641 m global topography). Altimetry
+  gaps are drawn flat.
 
 ### Earth — SPICE `399` — planet
 The only body where we have better data than we can use.
@@ -118,7 +144,9 @@ Solar System Scope multi-map set, the richest available for any body.
 After Earth, the best-mapped body in the solar system.
 
 - **Texture:** USGS LRO LROC WAC global mosaic, 100 m/px — `real`
-- **Normal source:** USGS LRO LOLA DEM, 118 m/px ✅
+- **Normal source:** USGS LRO LOLA DEM, 118 m/px ✅ **shipped**
+  (`moon_2k_normal.png`, from LOLA via NASA SVS's CGI Moon Kit `ldem_16`, the
+  same data at 16 px/degree in a 66 MB file instead of 8 GB)
 - **Caveat:** essentially none. Near-complete global coverage.
 
 ---
@@ -127,7 +155,8 @@ After Earth, the best-mapped body in the solar system.
 
 ### Mars — SPICE `499` — planet
 - **Texture:** USGS Viking MDIM 2.1, 232 m/px — `real` (newer THEMIS/CTX mosaics exist)
-- **Normal source:** MGS MOLA DEM, 463 m/px ✅
+- **Normal source:** MGS MOLA DEM, 463 m/px ✅ **shipped**
+  (`mars_2k_normal.png`, from the PDS MEGDR at 16 px/degree)
 - **Caveat:** essentially complete.
 
 ### Phobos — SPICE `401` — satellite
@@ -135,6 +164,9 @@ Surprisingly well imaged for a 22 km rock, thanks to Mars Express.
 
 - **Texture:** USGS Mars Express SRC global mosaic, 12 m/px — `real`
 - **Normal source:** HRSC DEM 100 m/px, plus a stereophotoclinometry shape model ✅
+  **shipped** (`phobos_normal.png`, from the USGS 2 px/degree HRSC DEM, not
+  exaggerated). Phobos' lumpiness is a fair part of its radius, so on our
+  sphere the normals carry its shape as well as its craters.
 - **Caveat:** irregular body — the shape model, not a sphere, is the ground truth.
 
 ### Deimos — SPICE `402` — satellite
@@ -294,16 +326,18 @@ the outer system — a high-value body despite the data being 1989-vintage.
 
 ### Pluto — SPICE `999` — dwarf planet
 - **Texture:** USGS New Horizons LORRI/MVIC global mosaic, 300 m/px — `partial`
-- **Normal source:** matching USGS global DEM, 300 m/px ✅
+- **Normal source:** matching USGS global DEM, 300 m/px ✅ **shipped**
+  (`pluto_1k_normal.png`)
 - **Caveat:** the DEM explicitly covers only the hemisphere visible at closest
-  approach; the far side is coarse approach-only imagery.
+  approach (the rest is flat); the far side is coarse approach-only imagery.
 
 ### Charon — SPICE `901` — satellite
 **The single highest-value body currently missing.** New Horizons mapped it
 alongside Pluto, and USGS publishes both products with live download links.
 
 - **Texture:** USGS New Horizons global mosaic, 300 m/px — `partial`
-- **Normal source:** matching USGS global DEM, 300 m/px ✅
+- **Normal source:** matching USGS global DEM, 300 m/px ✅ **shipped**
+  (`charon_1k_normal.png`)
 - **Caveat:** anti-encounter hemisphere is lower resolution.
 
 ### Nix `902`, Hydra `903`, Kerberos `904`, Styx `905` — satellites
@@ -378,6 +412,6 @@ returns and its maps prove better than the USGS equivalents.
 4. **Ariel, Titania** — partial mosaics, each with a real partial DEM.
 5. **Umbriel, Oberon** — colour only; no usable DEM.
 6. **Saturn's moons** — tracked (ephemeris via `sat427.bsp`); seven now textured: the six mid-size icy moons (Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus) use NASA-PD enhanced-colour Cassini mosaics (Schenk 2014), Titan the grayscale 938 nm mosaic (`partial`). Remaining gaps: a true-colour Titan surface map (only ambiguous/CC-BY sources exist), and Hyperion/Phoebe/co-orbitals (no global map).
-7. **Normal maps generally** — every `normal`, `bump`, `displacement`, `emissive` and `ambient_occlusion` column is currently empty for all 18 textured bodies. Eight bodies have real global DEMs ready to convert.
+7. **Normal maps generally** — done for every body with a usable global DEM (#40; see *Relief*). The rest wait on topography that doesn't exist yet as a public raster.
 8. **Thebe, Adrastea, Metis, Nix, Hydra, Kerberos, Styx** — procedural ellipsoids; no real imagery exists.
 9. **Nereid** — skip.

@@ -83,9 +83,19 @@ _usgs("Hyperion", 607, "<ckan-download-url>", "hyperion_1k_color.jpg",
 ```
 
 `kind` defaults to `color`; pass `kind="normal"`/`"emissive"`/`"specular"`/`"clouds"` for other maps.
-A **normal map from a DEM** needs `from_dem=True` (the tool *derives* it by
-elevation gradient — not a format conversion). Normal maps must end `.png`
-(JPEG artifacts corrupt the encoded vectors); color maps are `.jpg`.
+A **normal map from a DEM** uses `_dem(...)` (TIER5): it sets `from_dem=True`
+(the tool *derives* it by elevation gradient — not a format conversion) and
+needs `radius_km` (physical slopes) and `strength` (the baked exaggeration,
+usually 4; the Relief strength setting scales it again). Add `height_scale` if
+the DEM isn't in metres and `raw={"width", "height", "dtype"}` for a headerless
+PDS raster. Normal maps must end `.png` (JPEG artifacts corrupt the encoded
+vectors); color maps are `.jpg`.
+
+**Check the longitude convention.** The app wants lon 0 at the image centre;
+many USGS/PDS products put 180 there (the `.cmt`/label or the GeoTIFF's
+`gdalinfo` origin says which). Mark those `center_lon=180` and the tool rolls
+them. A map half a turn out still looks like a planet, so add a landmark check
+to `tools/textures/test_landmarks.py` (a feature you know the lon/lat of).
 
 ## Step 3 — Fetch + process
 
@@ -123,6 +133,16 @@ fields override `map`/`normal`/`emissive`/`specular`/`clouds`/`fidelity`. The fi
 map's `kind` (color→`map:`, normal→`normal:`, emissive→`emissive:`, specular→`specular:`,
 clouds→`clouds:`).
 
+When the normal map comes from a different source than the colour map (a
+NASA/USGS DEM under a Solar System Scope colour map), pass `relief:` with the
+manifest entry's exact `attribution`; the row then credits both, and
+`check_sync.py` checks the string:
+
+```elixir
+Seeds.Tex.sss(mars, map: "mars_2k_color.jpg", normal: "mars_2k_normal.png",
+  relief: "NASA / GSFC (MGS MOLA)", fidelity: :real)
+```
+
 ## Step 5 — Document in BODIES.md
 
 Add/update the body's entry in the matching system section:
@@ -139,6 +159,7 @@ Add/update the body's entry in the matching system section:
 
 ```bash
 .claude/skills/add-texture/scripts/check_sync.py     # manifest <-> seeds drift (host, no Docker)
+scripts/test.sh textures                             # map maths + landmark checks
 docker compose run --rm app mix ecto.reset           # re-seed so the DB row exists
 ```
 

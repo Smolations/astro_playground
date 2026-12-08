@@ -11,7 +11,9 @@ This joins the manifest to the seed calls by output FILENAME and flags drift:
   ERROR  fidelity disagreement (manifest vs seeds)
   ERROR  kind/field disagreement (color->map, normal->normal, emissive->emissive,
          specular->specular, clouds->clouds)
-  ERROR  source-family vs seed-helper disagreement (sss/usgs/schenk)
+  ERROR  source-family vs seed-helper disagreement (sss/usgs/schenk); a
+         normal map seeded with `relief: "..."` comes from its own source
+         instead, and that string must equal the manifest's attribution
   WARN   a filename in the manifest but not seeded (fetchable, not yet a DB row)
 
 Pure stdlib + the import-only manifest module — runs on the host, no Docker.
@@ -39,6 +41,7 @@ HELPER_SOURCE = {
 CALL_RE = re.compile(r"Seeds\.Tex\.(sss|usgs|schenk)\(")
 FILE_RE = re.compile(r"(\w+):\s*\"([^\"]+\.(?:jpe?g|png|tif))\"")
 FID_RE = re.compile(r"fidelity:\s*:(\w+)")
+RELIEF_RE = re.compile(r"relief:\s*\"([^\"]+)\"")
 
 
 def load_manifest():
@@ -76,10 +79,12 @@ def load_seeds():
         args = _call_args(text, m.end())
         line = text.count("\n", 0, m.start()) + 1
         fid = FID_RE.search(args)
+        relief = RELIEF_RE.search(args)
         for field, fname in FILE_RE.findall(args):
             rows.append({
                 "helper": m.group(1), "field": field, "file": fname,
                 "fidelity": fid.group(1) if fid else None, "line": line,
+                "relief": relief.group(1) if relief and field == "normal" else None,
             })
     return rows
 
@@ -106,6 +111,12 @@ def main():
             errors.append(
                 f"seeds.exs:{r['line']}  {r['file']} is manifest kind '{e['kind']}' "
                 f"(expect field '{want_field}:') but seeded as '{r['field']}:'")
+        if r["relief"]:
+            if r["relief"] != e["attribution"]:
+                errors.append(
+                    f"seeds.exs:{r['line']}  {r['file']} relief credit '{r['relief']}' "
+                    f"!= manifest attribution '{e['attribution']}'")
+            continue
         want_src = HELPER_SOURCE.get(r["helper"], "")
         if want_src and want_src.lower() not in e["source"].lower():
             errors.append(

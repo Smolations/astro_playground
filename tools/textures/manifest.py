@@ -12,6 +12,12 @@ fidelity:
 kind:      color | normal | emissive | specular | clouds
 from_dem:  when true, the URL is an elevation raster and the tool DERIVES a
            normal map from it (numeric gradient transform, not a conversion).
+           The DEM entries also carry radius_km (for physical slopes),
+           strength (the baked relief exaggeration), and optionally
+           height_scale (to metres) and raw (a headerless PDS raster's shape).
+center_lon: 180 when the source map's centre is lon 180 (left edge 0E), as
+           many USGS and PDS products are; the fetch rolls it by half so the
+           texture centre is lon 0, which the app expects. Omitted = 0.
 
 See BODIES.md for the full per-body rationale.
 """
@@ -47,13 +53,32 @@ def _sss(body, spice_id, path, out, fidelity, kind="color",
 
 
 def _usgs(body, spice_id, url, out, fidelity, mission, kind="color",
-          max_width=2048, from_dem=False):
+          max_width=2048, from_dem=False, **extra):
     return {
         "body": body, "spice_id": spice_id, "kind": kind, "out": out,
         "url": url, "source": f"{_USGS} — {mission}", "source_url": _USGS_URL,
         "license": _USGS_LICENSE, "attribution": f"NASA / USGS ({mission})",
         "fidelity": fidelity, "max_width": max_width, "from_dem": from_dem,
+        **extra,
     }
+
+
+def _dem(body, spice_id, url, out, mission, radius_km, strength,
+         fidelity="real", max_width=2048, source=None, source_url=None,
+         attribution=None, **extra):
+    """A normal map derived from a public-domain elevation model. USGS unless
+    `source` says otherwise."""
+    return {
+        "body": body, "spice_id": spice_id, "kind": "normal", "out": out,
+        "url": url, "source": source or f"{_USGS} — {mission}",
+        "source_url": source_url or _USGS_URL, "license": _USGS_LICENSE,
+        "attribution": attribution or f"NASA / USGS ({mission})",
+        "fidelity": fidelity, "max_width": max_width, "from_dem": True,
+        "radius_km": radius_km, "strength": strength, **extra,
+    }
+
+
+_MOSAIC = "https://planetarymaps.usgs.gov/mosaic"
 
 
 # --- NASA/Cassini enhanced-colour maps, public domain via Wikimedia Commons ---
@@ -145,22 +170,26 @@ TIER2 = [
           f"{_CKAN}/4080036f-afc5-422e-abe9-1c0c8e4f98ea/resource/"
           "3647e7b3-425e-4dcf-951b-cc4a22fb0129/download/"
           "europa_voyager_galileossi_global_mosaic_500m_1024.jpg",
-          "europa_2k_color.jpg", "real", "Voyager / Galileo SSI"),
+          "europa_2k_color.jpg", "real", "Voyager / Galileo SSI",
+          center_lon=180),
     _usgs("Ganymede", 503,
           f"{_CKAN}/e1422336-3291-4b65-b903-c942d53de073/resource/"
           "eb32abd7-fee2-47d1-9f96-9d7d8824cc3a/download/"
           "ganymede_voyager_galileossi_global_clrmosaic_1024.jpg",
-          "ganymede_1024x512_color.jpg", "real", "Voyager / Galileo SSI"),
+          "ganymede_1024x512_color.jpg", "real", "Voyager / Galileo SSI",
+          center_lon=180),
     _usgs("Callisto", 504,
           f"{_CKAN}/a80abd68-7ed9-440e-829a-76376779164f/resource/"
           "ac628525-cb1c-4742-928b-5a0a60f372cd/download/"
           "callisto_voyager_galileossi_global_mosaic_1024.jpg",
-          "callisto_1800x900_color.jpg", "real", "Voyager / Galileo SSI"),
+          "callisto_1800x900_color.jpg", "real", "Voyager / Galileo SSI",
+          center_lon=180),
     _usgs("Pluto", 999,
           f"{_CKAN}/a5f1b7f4-9822-4697-a201-e23ef4bd3e16/resource/"
           "96be2aa1-f384-4a9f-9458-a8431a0e7956/download/"
           "pluto_newhorizons_global_mosaic_300m_jul2017_1024.jpg",
-          "pluto_1k_grayscale.jpg", "partial", "New Horizons LORRI/MVIC"),
+          "pluto_1k_grayscale.jpg", "partial", "New Horizons LORRI/MVIC",
+          center_lon=180),
 ]
 
 # ---------------------------------------------------------------------------
@@ -182,11 +211,58 @@ TIER3 = [
           "triton_voyager2_clrmosaic_1024.jpg",
           "triton_1k_color.jpg", "partial", "Voyager 2"),
     # Derived normal map from the New Horizons DEM (154 MB GeoTIFF).
-    _usgs("Charon", 901,
-          "https://planetarymaps.usgs.gov/mosaic/"
-          "Charon_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif",
-          "charon_1k_normal.png", "partial", "New Horizons DEM",
-          kind="normal", max_width=1024, from_dem=True),
+    _dem("Charon", 901,
+         f"{_MOSAIC}/Charon_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif",
+         "charon_1k_normal.png", "New Horizons DEM", radius_km=606.0,
+         strength=4.0, fidelity="partial", max_width=1024),
+]
+
+# ---------------------------------------------------------------------------
+# Tier 5 — relief (#40): normal maps derived from public-domain elevation
+# models, for every body that has a global (or near-global) DEM. Each is
+# averaged down to the texture's size, so it shows relief at the scale the
+# colour map does; `strength` is the baked exaggeration (real slopes at 2k
+# texels are a few degrees, invisible at a terminator), and the relief_strength
+# setting scales it again at runtime.
+# ---------------------------------------------------------------------------
+TIER5 = [
+    # NASA SVS CGI Moon Kit: LRO LOLA elevation, float km, 16 px/degree.
+    _dem("Luna", 301,
+         "https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_16.tif",
+         "moon_2k_normal.png", "LRO LOLA", radius_km=1737.4, strength=4.0,
+         height_scale=1000.0,
+         source="NASA Scientific Visualization Studio — CGI Moon Kit (LRO LOLA)",
+         source_url="https://svs.gsfc.nasa.gov/4720",
+         attribution="NASA's Scientific Visualization Studio (LRO LOLA)"),
+    # MOLA MEGDR, 16 px/degree: headerless big-endian int16 metres, 0-360E.
+    _dem("Mars", 499,
+         "https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/"
+         "mgsl_300x/meg016/megt90n000eb.img",
+         "mars_2k_normal.png", "MGS MOLA", radius_km=3389.5, strength=4.0,
+         raw={"width": 5760, "height": 2880, "dtype": ">i2"}, center_lon=180,
+         source="NASA PDS Geosciences Node — MGS MOLA MEGDR",
+         source_url="https://pds-geosciences.wustl.edu/missions/mgs/megdr.html",
+         attribution="NASA / GSFC (MGS MOLA)"),
+    _dem("Venus", 299,
+         f"{_MOSAIC}/Venus_Magellan_Topography_Global_4641m_v02.tif",
+         "venus_2k_normal.png", "Magellan altimetry", radius_km=6051.8,
+         strength=8.0),
+    # 506 MB: the fetch streams it, averaging down on read.
+    _dem("Mercury", 199,
+         f"{_MOSAIC}/Mercury_Messenger_USGS_DEM_Global_665m_v2.tif",
+         "mercury_2k_normal.png", "MESSENGER", radius_km=2439.4, strength=6.0,
+         center_lon=180),
+    # 591 MB, encounter hemisphere only (the rest is no-data, drawn flat).
+    _dem("Pluto", 999,
+         f"{_MOSAIC}/Pluto_NewHorizons_Global_DEM_300m_Jul2017_16bit.tif",
+         "pluto_1k_normal.png", "New Horizons DEM", radius_km=1188.3,
+         strength=4.0, fidelity="partial", max_width=1024, center_lon=180),
+    # Phobos is lumpy: its DEM's relief is a fair part of its 11 km radius,
+    # so the normals carry its shape on our sphere. No exaggeration.
+    _dem("Phobos", 401,
+         f"{_MOSAIC}/Phobos_ME_HRSC_DEM_Global_2ppd.tif",
+         "phobos_normal.png", "Mars Express HRSC", radius_km=11.08,
+         strength=1.0),
 ]
 
 # ---------------------------------------------------------------------------
@@ -220,7 +296,8 @@ TIER4 = [
           f"{_CKAN}/8ee17e4e-26c6-4e22-9c23-bc9a4c7ed35e/resource/"
           "c3f3006c-3174-4716-920f-44f5dc749a4a/download/"
           "titan_iss_p19658_mosaic_global_1024.jpg",
-          "titan_1k_grayscale.jpg", "partial", "Cassini ISS"),
+          "titan_1k_grayscale.jpg", "partial", "Cassini ISS",
+          center_lon=180),
 ]
 
 # ---------------------------------------------------------------------------
@@ -264,7 +341,7 @@ UNOBTAINABLE = [
 
 
 def all_entries():
-    return TIER1 + TIER2 + TIER3 + TIER4
+    return TIER1 + TIER2 + TIER3 + TIER4 + TIER5
 
 
-TIERS = {"1": TIER1, "2": TIER2, "3": TIER3, "4": TIER4}
+TIERS = {"1": TIER1, "2": TIER2, "3": TIER3, "4": TIER4, "5": TIER5}
