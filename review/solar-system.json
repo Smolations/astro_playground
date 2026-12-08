@@ -1,0 +1,58 @@
+{
+  "about": "The Sun and planets (#4), pinned to 2026-12-08. The overview, the Sun close up, and planets Focused at true scale and lit by the point light at the Sun's position. Tier 1 (e2e/solar-system.json) covers the numbers: periods, light direction, falloff, minimum size, the near plane.",
+  "tags": [
+    "solar-system"
+  ],
+  "steps": [
+    { "goto": "@Solar System Barycenter" },
+    { "waitFor": "probe.ready('system')", "timeout": 120000 },
+    { "eval": "probe.pin('2026-12-08T00:00:00')" },
+    { "eval": "probe.settle()" },
+    {
+      "shot": "solar-system-overview",
+      "check": [
+        "Nine whole orbits: four small, nearly circular inner ones around the Sun, then Jupiter, Saturn, Uranus and Neptune, and Pluto's tilted, eccentric orbit crossing inside Neptune's.",
+        "Each trail fades toward its tail; none is a straight chord or a sliver.",
+        "Each planet is a small lit dot (3 px in radius) on its own orbit, not a marker.",
+        "The Sun is a warm glow at the centre, bright enough to find but not washing out the inner orbits.",
+        "Received reads 'per body: follow one'."
+      ]
+    },
+    { "follow": "Sol" },
+    { "gui": "Focus body" },
+    { "eval": "probe.settle()" },
+    {
+      "shot": "solar-system-sun",
+      "check": [
+        "The Sun is a bright, evenly lit disc with its surface map (no terminator: it's the light, not lit).",
+        "A soft orange glow surrounds it, fading to black."
+      ]
+    },
+    { "eval": "probe.look('Earth', 'sun')" },
+    {
+      "shot": "solar-system-earth",
+      "check": [
+        "Earth at true scale fills the middle of the view, the full day side toward the camera (the camera sits between Earth and the Sun).",
+        "Clouds, oceans and a soft sun glint near the centre; no clipping of the near side.",
+        "Received reads about 1.03× Earth's (0.99 AU)."
+      ]
+    },
+    { "eval": "probe.lookOffSun('Saturn', 100, 5)" },
+    {
+      "shot": "solar-system-saturn",
+      "check": [
+        "Saturn at true scale, half lit from the side, the rings lit from below (the Sun is 8.7° south of them).",
+        "The planet's shadow falls across the rings on its night side.",
+        "Dimmer than Earth (Compressed: about a third), but legible. Received about 1/89 of Earth's (9.41 AU)."
+      ]
+    },
+    { "eval": "probe.lookOffSun('Neptune', 70, 5)" },
+    {
+      "shot": "solar-system-neptune",
+      "check": [
+        "Neptune at true scale, a lit crescent-to-gibbous blue disc, dimmer still (Compressed: about 0.18×) but readable.",
+        "Received about 1/900 of Earth's (30 AU)."
+      ]
+    }
+  ]
+}

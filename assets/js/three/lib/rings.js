@@ -77,22 +77,29 @@ export async function loadRingTexture(texture) {
 //   fill drops to RING_UNLIT_AMBIENT there, as on a body's night side
 //   (body-lighting.js); left at full, it made the unlit B ring read at more
 //   than half its sunlit brightness.
-// The Sun is the first directional light; the planet's shadow dims both.
+// The Sun is the first directional light, or in the Solar System view the
+// point light at its centre (central-sun.js); the planet's shadow dims both.
 export function applyRingScattering(material, transmission = RING_TRANSMISSION) {
   addShaderPatch(material, `ring-scattering-${transmission}`, (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <lights_fragment_end>',
       `#include <lights_fragment_end>
-#if NUM_DIR_LIGHTS > 0
+#if NUM_DIR_LIGHTS > 0 || NUM_POINT_LIGHTS > 0
   {
-    float ringMu0 = dot( normal, directionalLights[ 0 ].direction );
+    #if NUM_DIR_LIGHTS > 0
+      vec3 ringSunDir = directionalLights[ 0 ].direction;
+      vec3 ringLight = directionalLights[ 0 ].color;
+    #else
+      vec3 ringSunDir = normalize( pointLights[ 0 ].position + vViewPosition );
+      vec3 ringLight = pointLights[ 0 ].color;
+    #endif
+    float ringMu0 = dot( normal, ringSunDir );
     float ringMu = max( dot( normal, normalize( vViewPosition ) ), 0.0 );
     reflectedLight.directDiffuse *= min( 2.0 / max( ringMu0 + ringMu, 1e-3 ), 4.0 );
     float ringA = clamp( diffuseColor.a, 0.001, 0.999 );
     float ringTau = - log( 1.0 - ringA );
     float ringBack = smoothstep( 0.0, -0.02, ringMu0 );
     reflectedLight.indirectDiffuse *= mix( 1.0, ${RING_UNLIT_AMBIENT.toFixed(3)}, ringBack );
-    vec3 ringLight = directionalLights[ 0 ].color;
     #ifdef ECLIPSES
       ringLight *= eclipseLight;
     #endif

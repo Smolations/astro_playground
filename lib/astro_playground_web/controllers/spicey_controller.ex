@@ -110,7 +110,9 @@ defmodule AstroPlaygroundWeb.SpiceyController do
     frame = Map.get(params, "frame", "ECLIPJ2000")
     # Trim to exactly one revolution by default so orbit paths are clean loops.
     close = Map.get(params, "close", true)
-    respond(conn, Spicey.trajectory(observer, target, start, stop, steps, frame, close), & &1)
+    # Trim the window to the kernels' coverage instead of failing (opt-in).
+    clamp = Map.get(params, "clamp", false) == true
+    respond(conn, Spicey.trajectory(observer, target, start, stop, steps, frame, close, clamp), & &1)
   end
 
   # Map a Spicey result to a response: 200 with `shape.(data)`, 422 with the

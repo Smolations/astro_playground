@@ -23,7 +23,7 @@
     {
       "shot": "earth-system",
       "check": [
-        "The Moon's trail is a smooth arc around Earth (most of an orbit, pinned 20 days in), fading toward its tail. No straight segments.",
+        "The Moon's trail is a smooth, whole orbit around Earth (it opens with a period of history), fading toward its tail. No straight segments.",
         "Markers stay small and constant-size. The gold barycenter dot overlaps Earth's marker: the barycenter is about 4,700 km from Earth's centre, inside the planet.",
         "Panel: Animate? unchecked (pinned), Brightness Compressed, Received about 1.03\u00d7 Earth's (0.98 AU)."
       ]
@@ -103,8 +103,8 @@
       "shot": "saturn-system",
       "check": [
         "The regular moons' trails are concentric arcs in one plane, tilted by Saturn's obliquity (about 27\u00b0) relative to the ecliptic axes.",
-        "The inner moons (Mimas to Rhea) form a compact set of nested ellipses; the outer moons (Titan, Hyperion, Iapetus) trace long arcs farther out, and some may run past the frame edge.",
-        "Phoebe is off screen (framing ignores distant irregulars) and the view isn't zoomed out to a speck.",
+        "The inner moons (Mimas to Rhea) form a compact set of nested ellipses; Titan and Hyperion trace whole orbits farther out, and Iapetus' whole orbit is the large ellipse filling most of the frame.",
+        "The view isn't zoomed out to a speck: framing ignores distant irregulars, so Phoebe's marker sits at the top edge with its orbit running off the frame.",
         "Received about 1/91 of Earth's (9.5 AU)."
       ]
     },

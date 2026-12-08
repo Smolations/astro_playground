@@ -160,7 +160,8 @@ const setSlider = (page, selector, value) =>
       const el = document.querySelector(sel);
       if (!el) return 'NOT FOUND: ' + sel;
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-      setter.call(el, String(val));
+      // A log-scale slider (LogRange) holds log10(value); take the plain value.
+      setter.call(el, String(el.dataset.scale === 'log' ? Math.log10(val) : val));
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
       return 'set';

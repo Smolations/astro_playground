@@ -175,15 +175,68 @@ def _return_epoch(target, et0, et1, frame, abcorr, observer):
   return (lo + hi) / 2
 
 
-def trajectory(observer, target, start, stop, steps=200, frame='J2000', abcorr='NONE', close=False):
+# Probes and bisection steps for clamp: the edge lands within
+# span / 2**COVERAGE_BISECTIONS (under a minute for a 300-year window).
+COVERAGE_PROBES = 64
+COVERAGE_BISECTIONS = 40
+
+
+def _covered(target, et, frame, abcorr, observer):
+  try:
+    spiceypy.spkezr( target, et, frame, abcorr, observer )
+    return True
+  except spiceypy.utils.exceptions.SpiceyError:
+    return False
+
+
+def _clamp_to_coverage(target, et0, et1, frame, abcorr, observer):
+  # The covered part of [et0, et1]: the run of coverage around the first
+  # covered probe, with both edges found by bisection. Kernels cover one
+  # contiguous span per body, so a single run is the whole answer. Coverage
+  # depends on the whole chain from target to observer (Pluto via plu060 back
+  # to 1800, the inner planets via de432s back to 1950), which this measures
+  # directly instead of reading every kernel's segments. No coverage at all:
+  # the unclamped window, so spkezr raises the usual SPICE error.
+  ok = lambda et: _covered(target, et, frame, abcorr, observer)
+  probes = [et0 + (et1 - et0) * i / (COVERAGE_PROBES - 1) for i in range(COVERAGE_PROBES)]
+  good = next((i for i, et in enumerate(probes) if ok(et)), None)
+  if good is None:
+    return et0, et1
+
+  def edge(bad, inside):
+    for _ in range(COVERAGE_BISECTIONS):
+      mid = (bad + inside) / 2
+      if ok(mid):
+        inside = mid
+      else:
+        bad = mid
+    return inside
+
+  lo = probes[good] if good == 0 else edge(probes[good - 1], probes[good])
+  bad_after = next((et for et in probes[good + 1:] if not ok(et)), None)
+  hi = et1 if bad_after is None else edge(bad_after, probes[good])
+  return lo, hi
+
+
+def trajectory(observer, target, start, stop, steps=200, frame='J2000', abcorr='NONE', close=False, clamp=False):
   # Sample the geometric state of `target` relative to `observer` at evenly
   # spaced epochs across [start, stop]. abcorr defaults to NONE: we want the
   # true geometric orbit path, not the apparent (light-time-corrected) position.
   #
   # close=True trims the window to exactly one revolution so the orbit path is a
   # seamless closed loop (pass a window longer than one period as the bound).
+  #
+  # clamp=True trims the window to the part the loaded kernels cover, instead
+  # of failing, and says so (`clamped`). The system view asks for a period of
+  # history so a trail is whole at load, which can reach past a kernel's start.
   et0 = spiceypy.str2et( start )
   et1 = spiceypy.str2et( stop )
+
+  clamped = False
+  if clamp:
+    lo, hi = _clamp_to_coverage( target, et0, et1, frame, abcorr, observer )
+    clamped = (lo, hi) != (et0, et1)
+    et0, et1 = lo, hi
 
   if close:
     et1 = _return_epoch( target, et0, et1, frame, abcorr, observer )
@@ -208,6 +261,7 @@ def trajectory(observer, target, start, stop, steps=200, frame='J2000', abcorr='
     'abcorr': abcorr,
     'units': { 'position': 'km', 'velocity': 'km/s' },
     'count': len(samples),
+    'clamped': clamped,
     'samples': samples,
   }
 

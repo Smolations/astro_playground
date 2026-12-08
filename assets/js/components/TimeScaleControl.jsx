@@ -6,6 +6,7 @@ import simSettings, {
   TIME_SCALE_MIN,
   TIME_SCALE_MAX,
 } from '../three/lib/sim-settings';
+import LogRange, { formatLog } from './LogRange';
 
 // Largest-fitting unit for the "1 real second ≈ N sim-<unit>" hint.
 const UNITS = [
@@ -42,22 +43,19 @@ export default function TimeScaleControl() {
   React.useEffect(() => subscribe(force), []);
 
   const { timeScale, baseEtPerWallSecond } = simSettings;
-  const onChange = (e) => setTimeScale(parseFloat(e.target.value));
 
   return (
     <div className="time_scale">
       <div className="time_scale_row">
         <label htmlFor="time_scale_range">Time</label>
-        <input
+        <LogRange
           id="time_scale_range"
-          type="range"
           min={TIME_SCALE_MIN}
           max={TIME_SCALE_MAX}
-          step="0.1"
           value={timeScale}
-          onChange={onChange}
+          onChange={setTimeScale}
         />
-        <span className="time_scale_value">{timeScale.toFixed(1)}&times;</span>
+        <span className="time_scale_value">{formatLog(timeScale)}&times;</span>
       </div>
       {baseEtPerWallSecond && (
         <div className="time_scale_hint">

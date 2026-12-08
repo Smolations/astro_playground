@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 import ThreeModel from './ThreeModel';
 import Orbit from '../three/models/orbit';
+import OrbitStream, { SAMPLES, osculatingPeriod, utcPlus } from '../three/lib/orbit-stream';
 import Locator from '../three/lib/marker';
 import { get as getPref } from '../lib/preferences';
 import { AU_KM, createSunlightSettings, falloffFactor, formatIrradiance, addSunlightControls } from '../three/lib/sunlight';
@@ -13,6 +14,8 @@ import applyBodyLighting, { NO_LIGHTS } from '../three/lib/body-lighting';
 import { applyOceanGlint, updateOceanGlint, NO_OCEAN } from '../three/lib/ocean-glint';
 import CloudLayer, { hasClouds, loadCloudTier } from '../three/lib/cloud-layer';
 import Rings, { loadRingTexture, ringsFor } from '../three/lib/rings';
+import CentralSun, { sunMaterial } from '../three/lib/central-sun';
+import { fitNearPlane, minSizeScale } from '../three/lib/min-size';
 import {
   SUN_RADIUS_KM, applyEclipses, createEclipseUniforms, pickOccluders, sunVisibility, updateEclipseUniforms,
 } from '../three/lib/eclipses';
@@ -20,12 +23,9 @@ import {
 const DEFAULT_START_UTC = '2026-01-01T00:00:00';
 // NAIF id for the Sun — fetched as an extra trajectory to drive real lighting.
 const SUN_SPICE_ID = '10';
-// Contiguous sample window fetched per streaming step; longer than one period so
-// the trail/guide have a full revolution to work with and refetches are rare.
-// The step (WINDOW_DAYS/SAMPLES ~ 0.04 day) must be small relative to the
-// fastest moon's period or its orbit aliases (Metis/Amalthea are ~0.3-0.5 day).
-const WINDOW_DAYS = 40;
-const SAMPLES = 1000;
+// Each body streams windows sized to its own period (three/lib/orbit-stream.js).
+// A moon's is about 40 days over SAMPLES points (~0.04 day a step, fine enough
+// for Metis and Amalthea at ~0.3-0.5 day); a planet's spans its year.
 
 // True proportions: the largest orbit maps to this many scene units.
 const TARGET_SCENE_RADIUS = 8;
@@ -48,9 +48,6 @@ const FRAME_MEDIAN_MULTIPLE = 12;
 // Calibrated to ~one lunar orbit per minute. (An "actual" mode would set this
 // to 1, making motion imperceptible.)
 const ET_PER_WALL_SECOND = (27.321661 * 86400) / 60;
-
-// Prefetch the next window once this fraction of the current one is left.
-const PREFETCH_FRACTION = 0.4;
 
 const DEG2RAD = Math.PI / 180;
 
@@ -79,10 +76,8 @@ const _spinQ = new THREE.Quaternion();
 // Zoom-in cap for a focused body: closest approach leaves a full body-diameter
 // of empty space between the camera and the surface, so distance-to-centre =
 // radius + diameter = 3× radius. Sizing the cap to the body keeps a tiny moon
-// (Earth's Moon in the system view) reachable, where a fixed floor left it a
-// distant speck. Floored by MIN_SURFACE_GAP so a very small body can't dolly
-// past the near clip plane.
-const MIN_SURFACE_GAP = 0.02;
+// (Earth's Moon in the system view, Earth among the planets) reachable; the
+// near plane follows the camera in (min-size.js), so nothing clips.
 
 // Zoom-in cap when following the barycenter itself (no single focused body).
 const BARY_MIN_DISTANCE = 0.15;
@@ -190,6 +185,7 @@ export default class BarycenterModel extends React.Component {
       if (e.clouds) e.clouds.dispose();
       if (e.rings) e.rings.dispose();
     });
+    if (this.centralSun) this.centralSun.dispose();
   }
 
   // True when every body (and cloud layer) shows the level of detail its size
@@ -208,17 +204,17 @@ export default class BarycenterModel extends React.Component {
       const orbiting = (this.props.orbiting || []).map((o) => o.orbiting);
 
       const start = this.startUtc;
-      const stop = this.windowStop(start);
-      this.currentStopUtc = stop;
 
       // Load each body independently and skip any whose trajectory or size
       // fails (tiny moons with no measured radii, or bodies with no loaded
       // ephemeris kernel) — one missing body shouldn't blank the whole system.
+      // A two-sample probe at the start checks the ephemeris and gives the
+      // state that sizes the body's window.
       const loaded = await Promise.all(
         orbiting.map(async (body) => {
           try {
-            const traj = await this.fetchTrajectory(body, start, stop);
-            if (!traj || !traj.samples || !traj.samples.length) return null;
+            const probe = await this.fetchTrajectory(body, start, utcPlus(start, 60), 2);
+            if (!probe || !probe.samples || !probe.samples.length) return null;
 
             const specs = await fetch(`/api/objects/${body.id}/size_and_shape`).then(okJson);
             // Open on the far tier (a 64 px thumbnail); level of detail loads
@@ -237,7 +233,7 @@ export default class BarycenterModel extends React.Component {
               .then(okJson)
               .catch(() => null);
 
-            return { body, traj, specs, farSet, cloudsFar, ringMap, orientation };
+            return { body, state: probe.samples[0], specs, farSet, cloudsFar, ringMap, orientation };
           } catch (e) {
             console.warn(`Skipping ${body.name} in system view:`, String(e));
             return null;
@@ -245,9 +241,39 @@ export default class BarycenterModel extends React.Component {
         })
       );
 
-      this.data = loaded.filter(Boolean);
+      let data = loaded.filter(Boolean);
+      if (!data.length) throw new Error('no renderable bodies in this system');
+      this.et = data[0].state.et;
+      // Window start (reset on a "Now" jump). Spin is phased off each body's
+      // absolute orientation epoch instead; this is only the fallback reference
+      // for a body whose orientation lacks a prime meridian.
+      this.et0 = this.et;
+
+      // Size each body's window by its period about the system's dominant
+      // mass, then load them all: a period of history and one ahead.
+      const dominant = data.reduce((a, d) => ((d.specs.mu || 0) > (a.specs.mu || 0) ? d : a), data[0]);
+      const mu = dominant.specs.mu || 0;
+      const rate = this.rateEt();
+      data = (
+        await Promise.all(
+          data.map(async (d) => {
+            const stream = new OrbitStream({
+              fetchSamples: (a, b) => this.fetchSamples(d.body, a, b),
+              periodEt: d === dominant ? null : osculatingPeriod(d.state, mu),
+            });
+            try {
+              const samples = await stream.load(start, rate);
+              return { ...d, stream, traj: { samples } };
+            } catch (e) {
+              console.warn(`Skipping ${d.body.name} in system view:`, String(e));
+              return null;
+            }
+          })
+        )
+      ).filter(Boolean);
+      if (!data.length) throw new Error('no renderable bodies in this system');
+      this.data = data;
       this.bodyList = this.data.map((d) => d.body);
-      if (!this.data.length) throw new Error('no renderable bodies in this system');
 
       // True-proportion scale, framed on the system's regular extent. Take each
       // body's max distance from the barycenter over the window, then frame on
@@ -272,19 +298,23 @@ export default class BarycenterModel extends React.Component {
       const extentKm = Math.max(frameR, maxBodyR * MIN_EXTENT_BODY_RADII);
       this.scale = TARGET_SCENE_RADIUS / extentKm;
 
-      this.et = this.data[0].traj.samples[0].et;
-      // Window start (reset on a "Now" jump). Spin is phased off each body's
-      // absolute orientation epoch instead; this is only the fallback reference
-      // for a body whose orientation lacks a prime meridian.
-      this.et0 = this.et;
-
-      // Sun as an extra interpolated trajectory to drive real lighting. Skip
-      // for the Solar-System barycenter (observer '0'), where the Sun ≈ the
-      // centre and its direction degenerates — that view keeps a fixed key light.
-      if (this.observer !== '0') {
-        this.sunSamples = await this.fetchTrajectory({ spice_id: SUN_SPICE_ID }, start, stop)
-          .then((t) => (t && t.samples && t.samples.length ? t.samples : null))
-          .catch(() => null);
+      // How the Sun lights the view. Among the planets (observer '0') it is
+      // one of the bodies, lighting each from its own direction ('central',
+      // three/lib/central-sun.js). Seen from a planet's barycenter it is far
+      // off: an extra interpolated trajectory aims one directional light
+      // ('distant'). It isn't bound to the planet, so it streams like a
+      // dominant body: no history, the minimum window. With neither (the Sun
+      // failed to load), a fixed key light.
+      const sunBody = this.data.some((d) => String(d.body.spice_id) === SUN_SPICE_ID);
+      if (this.observer === '0') {
+        this.sunMode = sunBody ? 'central' : null;
+      } else {
+        const sunStream = new OrbitStream({
+          fetchSamples: (a, b) => this.fetchSamples({ spice_id: SUN_SPICE_ID }, a, b),
+        });
+        this.sunSamples = await sunStream.load(start, rate).catch(() => null);
+        if (this.sunSamples) this.sunStream = sunStream;
+        this.sunMode = this.sunSamples ? 'distant' : null;
       }
 
       this.setState({ loading: false });
@@ -294,14 +324,13 @@ export default class BarycenterModel extends React.Component {
     }
   }
 
-  windowStop(startUtc) {
-    return new Date(Date.parse(startUtc) + WINDOW_DAYS * 86400 * 1000)
-      .toISOString()
-      .replace(/\.\d+Z$/, '');
+  // Ephemeris seconds the clock advances per wall second right now.
+  rateEt() {
+    return simSettings.timeScale * ET_PER_WALL_SECOND;
   }
 
   // One contiguous window (close=false) for a single body.
-  fetchTrajectory = (body, startUtc, stopUtc) =>
+  fetchTrajectory = (body, startUtc, stopUtc, steps = SAMPLES, clamp = false) =>
     fetch('/api/trajectory', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -310,24 +339,22 @@ export default class BarycenterModel extends React.Component {
         target: String(body.spice_id),
         start: startUtc,
         stop: stopUtc,
-        steps: SAMPLES,
+        steps,
         frame: 'ECLIPJ2000',
         close: false,
+        clamp,
       }),
     }).then(okJson);
 
-  // Streaming: next contiguous window for the (already-filtered) body list,
-  // plus the Sun window (when lit) so the light tracks the epoch too.
-  fetchWindow = async (startUtc) => {
-    const stopUtc = this.windowStop(startUtc);
-    const [trajectories, sunTrajectory] = await Promise.all([
-      Promise.all(this.bodyList.map((body) => this.fetchTrajectory(body, startUtc, stopUtc))),
-      this.sunOrbit
-        ? this.fetchTrajectory({ spice_id: SUN_SPICE_ID }, startUtc, stopUtc).catch(() => null)
-        : Promise.resolve(null),
-    ]);
-    return { stopUtc, trajectories, sunTrajectory };
-  };
+  // A streaming window's samples, trimmed to the kernels' coverage (a
+  // period of history can reach past a kernel's start).
+  fetchSamples = (body, startUtc, stopUtc) =>
+    this.fetchTrajectory(body, startUtc, stopUtc, SAMPLES, true).then((t) => t.samples);
+
+  // Every stream: each body's, and the Sun's when it lights the view.
+  streams() {
+    return [...this.orbits.map((e) => e.stream), this.sunStream].filter(Boolean);
+  }
 
   // Reset the whole view to a new start epoch (the "Now" button). Meshes/orbits
   // already exist, so this is just a buffer swap + clock reset via the streaming
@@ -336,19 +363,18 @@ export default class BarycenterModel extends React.Component {
     if (this._jumping || !this.orbits.length) return;
     this._jumping = true;
     try {
-      const { stopUtc, trajectories, sunTrajectory } = await this.fetchWindow(startUtc);
-      this.orbits.forEach(({ orbit }, i) => {
-        const t = trajectories[i];
-        if (t && t.samples && t.samples.length) orbit.setBuffer(t.samples);
-      });
-      if (this.sunOrbit && sunTrajectory && sunTrajectory.samples) {
-        this.sunOrbit.setBuffer(sunTrajectory.samples);
-      }
+      const rate = this.rateEt();
+      const [{ et }] = await Promise.all([
+        fetch('/api/get_state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ date: startUtc }),
+        }).then(okJson),
+        ...this.streams().map((st) => st.load(startUtc, rate).catch((e) => console.warn('jumpTo window failed', String(e)))),
+      ]);
       this.startUtc = startUtc;
-      this.currentStopUtc = stopUtc;
-      this._pending = null;
-      // Reset the clock (and spin phase reference) to the new window's start.
-      this.et = this.et0 = this.orbits[0].orbit.bounds().startEt;
+      // Reset the clock (and spin phase reference) to the new start.
+      this.et = this.et0 = et;
       // Leave `_followName`/`_prevFollowPos` alone: next frame applyFollow's
       // track branch translates the camera by the teleport delta (new − stale
       // followPos), so the followed body stays framed at the same zoom through
@@ -377,7 +403,7 @@ export default class BarycenterModel extends React.Component {
     gui.add(this.guiSettings, 'guide').name('Show ellipse guide');
     // Brightness mode + compression, applied live in the render loop. Only
     // when the real Sun is lit (not the Solar-System view's fixed key light).
-    if (this.sunSamples) addSunlightControls(gui, this.sunlight);
+    if (this.sunMode) addSunlightControls(gui, this.sunlight);
     gui.open();
     return gui;
   };
@@ -403,15 +429,15 @@ export default class BarycenterModel extends React.Component {
     this.ambientLight = new THREE.AmbientLight(0xffffff, AMBIENT_INTENSITY);
     scene.add(this.ambientLight);
 
-    if (this.sunSamples) {
+    if (this.sunMode === 'distant') {
       // Real Sun: a directional light aimed from the Sun's true position (updated
       // each frame from an interpolated Sun path), so bodies show real phases.
       this.sunOrbit = new Orbit({ scale: this.scale });
-      this.sunOrbit.setBuffer(this.sunSamples);
+      this.sunStream.attach(this.sunOrbit);
       this.sunLight = new THREE.DirectionalLight(0xffffff, SUN_INTENSITY);
       scene.add(this.sunLight);
-    } else {
-      // Fallback (Solar-System barycenter): the old fixed key light.
+    } else if (!this.sunMode) {
+      // Fallback (no Sun loaded): the old fixed key light.
       const key = new THREE.DirectionalLight(0xffffff, 1.2);
       key.position.set(-10, -6, 4);
       scene.add(key);
@@ -426,26 +452,31 @@ export default class BarycenterModel extends React.Component {
     scene.add(this.baryLocator.object3d);
     scene.add(new THREE.AxesHelper(TARGET_SCENE_RADIUS * 0.5));
 
-    this.orbits = this.data.map(({ body, specs, farSet, cloudsFar, ringMap, traj, orientation }) => {
+    this.orbits = this.data.map(({ body, specs, farSet, cloudsFar, ringMap, stream, orientation }) => {
       const orbit = new Orbit({ scale: this.scale });
-      orbit.setBuffer(traj.samples);
+      stream.attach(orbit);
       orbit.object3ds.forEach((o) => scene.add(o));
 
       const radiusKm = specs.polar_radius || specs.equatorial_radius_large || 1000;
       const worldRadius = radiusKm * this.scale;
 
-      const material = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        roughness: 1,
-        metalness: 0.05,
-      });
-      const reflected = REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id)) || null;
-      const nightLights = !!(body.texture && body.texture.emissive);
+      // The Sun at the centre is the light, not lit by it.
+      const isSun = this.sunMode === 'central' && String(body.spice_id) === SUN_SPICE_ID;
+      const material = isSun
+        ? sunMaterial()
+        : new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            roughness: 1,
+            metalness: 0.05,
+          });
+      const lit = !isSun;
+      const reflected = (lit && REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id))) || null;
+      const nightLights = lit && !!(body.texture && body.texture.emissive);
       const lighting =
         nightLights || reflected ? applyBodyLighting(material, { nightLights, reflected: !!reflected }) : null;
-      const glint = body.texture && body.texture.specular ? applyOceanGlint(material) : null;
-      // Eclipses need the real Sun (not the Solar System view's fixed key light).
-      const eclipse = this.sunSamples ? createEclipseUniforms() : null;
+      const glint = lit && body.texture && body.texture.specular ? applyOceanGlint(material) : null;
+      // Eclipses need the real Sun (not the fixed key light).
+      const eclipse = lit && this.sunMode ? createEclipseUniforms() : null;
       if (eclipse) applyEclipses(material, eclipse);
 
       // Maps and sphere detail follow the body's size on screen.
@@ -503,7 +534,7 @@ export default class BarycenterModel extends React.Component {
             map: ringMap,
             spec: ringsFor(body.spice_id, body.texture),
             kmToWorld: this.scale,
-            eclipse: this.sunSamples ? createEclipseUniforms() : null,
+            eclipse: this.sunMode ? createEclipseUniforms() : null,
           })
         : null;
       if (rings) rings.mesh.quaternion.copy(tiltQuat);
@@ -517,12 +548,28 @@ export default class BarycenterModel extends React.Component {
       locator.object3d.visible = this.guiSettings.markers;
       scene.add(locator.object3d);
 
+      // What the Solar System view's per-body falloff scales (central-sun.js),
+      // each from its colour at falloff 1.
+      const parts = [mesh.material, clouds && clouds.mesh.material, rings && rings.material]
+        .filter(Boolean)
+        .map((m) => ({ material: m, base: m.color.r }));
+
       return {
-        orbit, mesh, lod, clouds, rings, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
+        orbit, stream, mesh, lod, clouds, rings, glint, eclipse, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected,
         naifId: Number(body.spice_id),
+        isSun,
+        parts,
         occluders: [],
       };
     });
+
+    // Among the planets the Sun is a body: a point light at its position.
+    if (this.sunMode === 'central') {
+      const sunEntry = this.orbits.find((e) => e.isSun);
+      this.sunOrbit = sunEntry.orbit;
+      this.centralSun = new CentralSun({ scene, intensity: SUN_INTENSITY, sunEntry });
+      this.sunLight = this.centralSun.light;
+    }
 
     // Reflected light needs its source in the scene (the Earth–Moon system, not
     // the Solar System overview) and the real Sun to light the source.
@@ -547,41 +594,19 @@ export default class BarycenterModel extends React.Component {
     }
     const entry = this.orbits.find((o) => o.body && o.body.name === this.guiSettings.follow);
     const r = entry ? entry.worldRadius : 0;
-    controls.minDistance = r > 0 ? r + Math.max(2 * r, MIN_SURFACE_GAP) : BARY_MIN_DISTANCE;
+    controls.minDistance = r > 0 ? 3 * r : BARY_MIN_DISTANCE;
   }
 
-  // Stream the next contiguous window as we near the current one's end, and swap
-  // buffers once consumed. `et` is clamped to available data so a slow fetch
-  // pauses motion briefly rather than teleporting.
+  // Each body streams its own next window as the clock nears its end
+  // (three/lib/orbit-stream.js). The clock is held to the shortest buffer, so
+  // a slow fetch pauses motion briefly rather than teleporting.
   maybeStream() {
-    const b = this.orbits[0] && this.orbits[0].orbit.bounds();
-    if (!b) return;
-
-    const windowEt = WINDOW_DAYS * 86400;
-    if (!this._streaming && !this._pending && this.et > b.endEt - windowEt * PREFETCH_FRACTION) {
-      this._streaming = true;
-      this.fetchWindow(this.currentStopUtc)
-        .then((res) => {
-          this._pending = res;
-          this._streaming = false;
-        })
-        .catch(() => {
-          this._streaming = false;
-        });
-    }
-
-    if (this._pending && this.et >= b.endEt) {
-      this.orbits.forEach(({ orbit }, i) =>
-        orbit.setBuffer(this._pending.trajectories[i].samples)
-      );
-      if (this.sunOrbit && this._pending.sunTrajectory && this._pending.sunTrajectory.samples) {
-        this.sunOrbit.setBuffer(this._pending.sunTrajectory.samples);
-      }
-      this.currentStopUtc = this._pending.stopUtc;
-      this._pending = null;
-    }
-
-    this.et = Math.min(this.et, this.orbits[0].orbit.bounds().endEt);
+    if (this._jumping) return;
+    const streams = this.streams();
+    if (!streams.length) return;
+    const rate = this.rateEt();
+    streams.forEach((st) => st.update(this.et, rate));
+    this.et = Math.min(this.et, ...streams.map((st) => st.endEt));
   }
 
   getFollowPos() {
@@ -648,7 +673,10 @@ export default class BarycenterModel extends React.Component {
     camera.updateMatrixWorld();
     const sunPos = this.sunOrbit.positionAtEt(this.et);
     const sunRadius = SUN_RADIUS_KM * this.scale;
-    const bodies = this.orbits.map((e) => ({ entry: e, pos: e.mesh.position, radius: e.worldRadius, naifId: e.naifId }));
+    // The Sun, when it's one of the bodies, neither casts nor receives.
+    const bodies = this.orbits
+      .filter((e) => !e.isSun)
+      .map((e) => ({ entry: e, pos: e.mesh.position, radius: e.worldRadius, naifId: e.naifId }));
     bodies.forEach(({ entry: e }) => {
       const others = bodies.filter((b) => b.entry !== e);
       e.occluders = pickOccluders(e.mesh.position, e.worldRadius, others, sunPos, sunRadius);
@@ -673,7 +701,7 @@ export default class BarycenterModel extends React.Component {
     const entry = this.orbits.find((o) => o.body && o.body.name === name);
     if (!entry) return;
 
-    const d = Math.max(FRAME_RADII * entry.worldRadius, entry.worldRadius + MIN_SURFACE_GAP);
+    const d = FRAME_RADII * entry.worldRadius;
 
     // Dolly straight in along the CURRENT sightline: keep the user's orientation
     // (don't reorient the orbital plane — a sun-relative angle could swing the
@@ -749,15 +777,14 @@ export default class BarycenterModel extends React.Component {
       }
 
       const viewportHeight = renderer.domElement.height;
-      this.orbits.forEach(({ orbit, mesh, lod, clouds, rings, glint, locator, tiltQuat, spinRate, spinEt0, worldRadius }) => {
+      // Place every body for this instant first, then move the camera, then
+      // size them: a focused Phobos moves ~1,400 km a frame at 1x with the
+      // camera ~50 km out, so sizing against last frame's camera saw a speck.
+      this.orbits.forEach((entry) => {
+        const { orbit, mesh, clouds, rings, tiltQuat, spinRate, spinEt0 } = entry;
         const pos = orbit.positionAtEt(this.et);
         mesh.position.copy(pos);
         orbit.updateTrail(this.et);
-        if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
-        const px = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
-        lod.update(px);
-        mesh.material.normalScale.setScalar(getPref('relief_strength'));
-        if (glint) updateOceanGlint(glint);
 
         // Spin about the true pole at the real rate, phased off the same
         // ephemeris clock as the orbit. Compose tilt ∘ spin: spin is about the
@@ -773,7 +800,6 @@ export default class BarycenterModel extends React.Component {
 
         // Clouds ride on the body, drifting east about the same pole.
         if (clouds) {
-          clouds.update(px);
           clouds.mesh.position.copy(pos);
           _driftQ.setFromAxisAngle(LOCAL_POLE, CloudLayer.driftRad((this.et - ref) / 86400));
           clouds.mesh.quaternion.copy(mesh.quaternion).multiply(_driftQ);
@@ -782,8 +808,50 @@ export default class BarycenterModel extends React.Component {
         if (rings) rings.mesh.position.copy(pos);
       });
 
-      // Aim the real Sun light from the Sun's current direction.
-      if (this.sunOrbit && this.sunLight) {
+      if (this._focusRequested) {
+        this._focusRequested = false;
+        this.beginFocus(camera, controls);
+      }
+      if (this._focus) this.stepFocus(camera, controls, delta);
+      else this.applyFollow(camera, controls);
+      controls.update();
+
+      // Size each body against this frame's camera.
+      this.orbits.forEach((entry) => {
+        const { mesh, lod, clouds, rings, glint, locator, worldRadius } = entry;
+        const pos = mesh.position;
+        if (this.guiSettings.markers) locator.update(pos, camera, viewportHeight);
+        // Drawn at least min_body_px in radius (min-size.js); detail follows
+        // the size drawn.
+        const truePx = projectedRadiusPx(worldRadius, pos, camera, viewportHeight);
+        const inflate = minSizeScale(truePx);
+        const px = truePx * inflate;
+        mesh.scale.setScalar(inflate);
+        if (clouds) clouds.inflate(inflate);
+        if (rings) rings.mesh.scale.setScalar(inflate);
+        entry.drawnRadius = (rings ? rings.outerWorld : worldRadius) * inflate;
+        lod.update(px);
+        if (clouds) clouds.update(px);
+        // (The Sun's unlit material has no relief.)
+        if (mesh.material.normalScale) mesh.material.normalScale.setScalar(getPref('relief_strength'));
+        if (glint) updateOceanGlint(glint);
+      });
+      fitNearPlane(camera, this.orbits.map((e) => ({ pos: e.mesh.position, radius: e.drawnRadius || e.worldRadius })));
+
+      // The Sun at the centre: light at its position, each body's own
+      // falloff, the glow. The readout is the followed body's.
+      if (this.centralSun) {
+        const lit = this.orbits.filter((e) => !e.isSun);
+        const sunPos = this.centralSun.update({
+          entries: lit, scale: this.scale, settings: this.sunlight, camera, viewportHeight,
+        });
+        const followed = lit.find((e) => e.body.name === this.guiSettings.follow);
+        if (followed) this.sunDirWorld.copy(sunPos).sub(followed.mesh.position).normalize();
+        this.sunFactor = followed ? followed.sunFactor : 1;
+        const text = followed ? formatIrradiance(followed.sunAu) : 'per body: follow one';
+        if (text !== this.sunlight.readout) this.sunlight.readout = text;
+      } else if (this.sunOrbit && this.sunLight) {
+        // Aim the real Sun light from the Sun's current direction.
         const s = this.sunOrbit.positionAtEt(this.et);
         if (s.lengthSq() > 1e-9) {
           // Heliocentric distance of the system (barycenter→Sun). Moons sit
@@ -795,13 +863,6 @@ export default class BarycenterModel extends React.Component {
         }
       }
 
-      if (this._focusRequested) {
-        this._focusRequested = false;
-        this.beginFocus(camera, controls);
-      }
-      if (this._focus) this.stepFocus(camera, controls, delta);
-      else this.applyFollow(camera, controls);
-      controls.update();
 
       // Day/night blend: hand each night-lit body the Sun direction in view
       // space (the frame its shader's vNormal lives in), from the final camera.
@@ -809,6 +870,11 @@ export default class BarycenterModel extends React.Component {
         camera.updateMatrixWorld();
         _sunView.copy(this.sunDirWorld).transformDirection(camera.matrixWorldInverse);
         this.litBodies.forEach((e) => {
+          // Among the planets each body sees the Sun from its own direction.
+          if (this.centralSun) {
+            _sunView.copy(this.sunOrbit.positionAtEt(this.et)).sub(e.mesh.position).normalize()
+              .transformDirection(camera.matrixWorldInverse);
+          }
           e.lighting.uSunDirView.value.copy(_sunView);
           if (e.reflected) this.updateReflectedLight(e, camera);
         });

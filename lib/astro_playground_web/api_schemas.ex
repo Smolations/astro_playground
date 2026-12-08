@@ -270,7 +270,12 @@ defmodule AstroPlaygroundWeb.Schemas do
         stop: %Schema{type: :string, description: "UTC stop", example: "2026-02-10T00:00:00"},
         steps: %Schema{type: :integer, default: 200, description: "Number of samples"},
         frame: %Schema{type: :string, default: "ECLIPJ2000", description: "Reference frame"},
-        close: %Schema{type: :boolean, default: true, description: "Trim to exactly one revolution for a clean loop"}
+        close: %Schema{type: :boolean, default: true, description: "Trim to exactly one revolution for a clean loop"},
+        clamp: %Schema{
+          type: :boolean,
+          default: false,
+          description: "Trim the window to the part the loaded kernels cover instead of failing; the response's `clamped` says whether it did. With no coverage at all, still a 422."
+        }
       }
     })
   end
@@ -307,6 +312,7 @@ defmodule AstroPlaygroundWeb.Schemas do
         abcorr: %Schema{type: :string},
         units: %Schema{type: :object, additionalProperties: true},
         count: %Schema{type: :integer},
+        clamped: %Schema{type: :boolean, description: "True when `clamp` trimmed the window to the kernels' coverage"},
         samples: %Schema{type: :array, items: Sample}
       }
     })
@@ -422,7 +428,7 @@ defmodule AstroPlaygroundWeb.Schemas do
 
     OpenApiSpex.schema(%{
       title: "Preferences",
-      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type: number, boolean or choice; default; min/max/step for numbers; options for choices; label, group, help) from priv/preferences.defaults.json.",
+      description: "App settings (#30). `values` are the effective settings; `saved` holds only the user's overrides; `schema` declares each setting (type: number, boolean or choice; default; min/max/step and an optional log `scale` for numbers; options for choices; label, group, help) from priv/preferences.defaults.json.",
       type: :object,
       required: [:values, :saved, :schema],
       properties: %{
@@ -440,6 +446,7 @@ defmodule AstroPlaygroundWeb.Schemas do
               min: %Schema{type: :number},
               max: %Schema{type: :number},
               step: %Schema{type: :number},
+              scale: %Schema{type: :string, enum: ["linear", "log"], description: "How the dialog's slider maps to the value (default linear)."},
               label: %Schema{type: :string},
               group: %Schema{type: :string},
               help: %Schema{type: :string}

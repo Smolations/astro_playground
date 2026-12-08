@@ -5,7 +5,7 @@ import cli
 import naif
 
 epi = '\n'.join([
-  'Outputs JSON: { observer, target, frame, abcorr, units, count, samples }',
+  'Outputs JSON: { observer, target, frame, abcorr, units, count, clamped, samples }',
   'where each sample is { et, x, y, z, vx, vy, vz }.',
   '',
   'Positions are km and velocities km/s, in the given frame, relative to the',
@@ -27,13 +27,15 @@ parser.add_argument('--frame', default='J2000', help='reference frame')
 parser.add_argument('--abcorr', default='NONE', help='aberration correction')
 parser.add_argument('--close', action='store_true',
                     help='trim to exactly one revolution for a seamless loop')
+parser.add_argument('--clamp', action='store_true',
+                    help='trim the window to the loaded kernels\' coverage instead of failing')
 
 args = parser.parse_args()
 
 def compute():
   return naif.trajectory(
     args.observer, args.target, args.start, args.stop,
-    args.steps, args.frame, args.abcorr, args.close,
+    args.steps, args.frame, args.abcorr, args.close, args.clamp,
   )
 
 
