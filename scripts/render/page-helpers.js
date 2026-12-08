@@ -76,6 +76,61 @@
     return lonLat(s.x, s.y, s.z);
   };
 
+  // Render `body` from the camera position `place(centre, sunDir, radius)`
+  // with the Sun light hidden, and sample surface points: Fibonacci-sphere
+  // normals on the visible face (away from the limb), each with its pixel
+  // brightness (r+g+b) and dot with the Sun direction. Follows the body and
+  // pauses the clock first. Options: hideAmbient, noReflected (zero
+  // moonlight/earthshine for this one frame).
+  const sampleSurface = async (body, place, { hideAmbient = false, noReflected = false } = {}) => {
+    const { model: m, camera, controls, renderer, scene, THREE } = h();
+    m.guiSettings.animate = false;
+    m.guiSettings.follow = body;
+    await frames(3);
+
+    const e = entry(body);
+    const r = e.worldRadius;
+    const c = e.orbit.positionAtEt(m.et);
+    const sun = m.sunDirWorld.clone().normalize();
+    controls.target.copy(c);
+    camera.position.copy(place(c, sun, r));
+    controls.update();
+    m.sunLight.visible = false;
+    if (hideAmbient) m.ambientLight.visible = false;
+    await frames(3);
+
+    const refl = e.lighting && e.lighting.uReflColor.value;
+    const saved = refl && refl.clone();
+    if (noReflected && refl) refl.setRGB(0, 0, 0);
+    renderer.render(scene, camera);
+    if (saved) refl.copy(saved);
+    const gl = renderer.getContext();
+    const w = gl.drawingBufferWidth;
+    const ht = gl.drawingBufferHeight;
+    const px = new Uint8Array(w * ht * 4);
+    gl.readPixels(0, 0, w, ht, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    m.sunLight.visible = true;
+    m.ambientLight.visible = true;
+
+    const toCam = camera.position.clone().sub(c).normalize();
+    const samples = [];
+    const N = 4000;
+    for (let i = 0; i < N; i++) {
+      const z = 1 - (2 * (i + 0.5)) / N;
+      const rho = Math.sqrt(1 - z * z);
+      const phi = i * Math.PI * (3 - Math.sqrt(5));
+      const n = new THREE.Vector3(rho * Math.cos(phi), rho * Math.sin(phi), z);
+      if (n.dot(toCam) < 0.4) continue; // back side or too near the limb
+      const s = c.clone().addScaledVector(n, r).project(camera);
+      const x = Math.floor(((s.x + 1) / 2) * w);
+      const y = Math.floor(((s.y + 1) / 2) * ht);
+      if (x < 0 || y < 0 || x >= w || y >= ht) continue;
+      const k = (y * w + x) * 4;
+      samples.push({ n, sunDot: n.dot(sun), v: px[k] + px[k + 1] + px[k + 2] });
+    }
+    return samples;
+  };
+
   window.probe = {
     frames,
     nowUtc,
@@ -200,64 +255,98 @@
       };
     },
 
+    // Follow `body` and put the camera `radii` body radii from its centre,
+    // looking back at it from `from`: 'sun' (its day side), 'antisun' (its
+    // night side), or another body's name (as seen from that body).
+    look: async (body, from, radii = 4.5) => {
+      const { model: m, camera, controls } = h();
+      m.guiSettings.follow = body;
+      syncGui();
+      await frames(3);
+      const e = entry(body);
+      const c = e.orbit.positionAtEt(m.et);
+      const dir =
+        from === 'sun' ? m.sunDirWorld.clone()
+        : from === 'antisun' ? m.sunDirWorld.clone().negate()
+        : entry(from).orbit.positionAtEt(m.et).sub(c);
+      controls.target.copy(c);
+      camera.position.copy(c).addScaledVector(dir.normalize(), radii * e.worldRadius);
+      controls.update();
+      await frames(3);
+      return camera.position.distanceTo(c) / e.worldRadius;
+    },
+
+    // Reflected light (moonlight / earthshine) on `body` at a pinned instant,
+    // against SPICE. phase: what the scene used; expectedPhase: the Lambert
+    // phase of SPICE's angle at the source between the Sun and `body`;
+    // dirErrorDeg: the scene's direction to the source vs SPICE's (ECLIPJ2000,
+    // the scene frame).
+    reflectedVsSpice: async (utc, body, bodyId, sourceId) => {
+      await window.probe.pin(utc);
+      const e = entry(body);
+      if (!e.reflected) throw new Error(`${body} has no reflected light`);
+      const toSun = await post('/api/get_state', { date: utc, target: '10', observer: sourceId });
+      const toBody = await post('/api/get_state', { date: utc, target: bodyId, observer: sourceId });
+      const { THREE } = h();
+      const a = new THREE.Vector3(toSun.x, toSun.y, toSun.z);
+      const b = new THREE.Vector3(toBody.x, toBody.y, toBody.z);
+      const alpha = a.angleTo(b);
+      const expectedPhase = (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
+      const sceneDir = e.reflectedFrom.mesh.position.clone().sub(e.mesh.position);
+      return {
+        phase: e.reflectedPhase,
+        expectedPhase,
+        phaseAngleDeg: alpha * DEG,
+        dirErrorDeg: sceneDir.angleTo(b.clone().negate()) * DEG,
+        strength: e.reflected.gain * e.reflectedPhase * h().model.sunFactor,
+      };
+    },
+
+    // Reflected light from pixels: view `body`'s night side from the anti-Sun
+    // direction with the Sun light and any city lights off, then compare the
+    // mean brightness of night points facing the source with those facing away.
+    // Only the hemisphere facing the source should be lit.
+    reflectedSplit: async (body) => {
+      const e = entry(body);
+      const mat = e.mesh.material;
+      const emissive = mat.emissiveIntensity;
+      mat.emissiveIntensity = 0;
+      const samples = await sampleSurface(body, (c, sun, r) => c.clone().addScaledVector(sun, -4.5 * r), { hideAmbient: false });
+      mat.emissiveIntensity = emissive;
+      const src = e.reflectedFrom.mesh.position.clone().sub(e.mesh.position).normalize();
+      const out = { facingN: 0, facingMean: 0, awayN: 0, awayMean: 0 };
+      samples.forEach(({ n, sunDot, v }) => {
+        if (sunDot > -0.25) return; // night side only
+        const d = n.dot(src);
+        if (d > 0.3) { out.facingN++; out.facingMean += v; }
+        else if (d < -0.3) { out.awayN++; out.awayMean += v; }
+      });
+      if (out.facingN) out.facingMean /= out.facingN;
+      if (out.awayN) out.awayMean /= out.awayN;
+      return out;
+    },
+
     // Night-lights gate on `body`, measured from pixels. Hides the Sun and
     // ambient lights so only the emissive (city lights) term is drawn, views
     // the body side-on to the Sun line, then samples surface points by solar
     // elevation. Day points (Sun > ~6° up) must be black, so the lights factor
     // is 0. Some night points (Sun > ~15° down) must be lit, so it's 1 there.
     nightLights: async (body = 'Earth') => {
-      const { model: m, camera, controls, renderer, scene, THREE } = h();
-      m.guiSettings.animate = false;
-      m.guiSettings.follow = body;
-      await frames(3);
-
-      const e = entry(body);
-      const r = e.worldRadius;
-      const c = e.orbit.positionAtEt(m.et);
-      const sun = m.sunDirWorld.clone().normalize();
-      const side = new THREE.Vector3().crossVectors(sun, new THREE.Vector3(0, 0, 1)).normalize();
-      controls.target.copy(c);
-      camera.position.copy(c).addScaledVector(side, 4.5 * r);
-      controls.update();
-      m.sunLight.visible = false;
-      m.ambientLight.visible = false;
-      await frames(3);
-
-      renderer.render(scene, camera);
-      const gl = renderer.getContext();
-      const w = gl.drawingBufferWidth;
-      const ht = gl.drawingBufferHeight;
-      const px = new Uint8Array(w * ht * 4);
-      gl.readPixels(0, 0, w, ht, gl.RGBA, gl.UNSIGNED_BYTE, px);
-
-      const toCam = camera.position.clone().sub(c).normalize();
+      const { THREE } = h();
+      const samples = await sampleSurface(body, (c, sun, r) => {
+        const side = new THREE.Vector3().crossVectors(sun, new THREE.Vector3(0, 0, 1)).normalize();
+        return c.clone().addScaledVector(side, 4.5 * r);
+      }, { hideAmbient: true, noReflected: true });
       const out = { dayN: 0, dayMax: 0, nightN: 0, nightLit: 0 };
-      const N = 4000;
-      for (let i = 0; i < N; i++) {
-        // Fibonacci sphere: evenly spread surface normals.
-        const z = 1 - (2 * (i + 0.5)) / N;
-        const rho = Math.sqrt(1 - z * z);
-        const phi = i * Math.PI * (3 - Math.sqrt(5));
-        const n = new THREE.Vector3(rho * Math.cos(phi), rho * Math.sin(phi), z);
-        if (n.dot(toCam) < 0.4) continue; // back side or too near the limb
-        const s = c.clone().addScaledVector(n, r).project(camera);
-        const x = Math.floor(((s.x + 1) / 2) * w);
-        const y = Math.floor(((s.y + 1) / 2) * ht);
-        if (x < 0 || y < 0 || x >= w || y >= ht) continue;
-        const k = (y * w + x) * 4;
-        const v = px[k] + px[k + 1] + px[k + 2];
-        const elevation = n.dot(sun);
-        if (elevation > 0.1) {
+      samples.forEach(({ sunDot, v }) => {
+        if (sunDot > 0.1) {
           out.dayN++;
           out.dayMax = Math.max(out.dayMax, v);
-        } else if (elevation < -0.25) {
+        } else if (sunDot < -0.25) {
           out.nightN++;
           if (v > 30) out.nightLit++;
         }
-      }
-
-      m.sunLight.visible = true;
-      m.ambientLight.visible = true;
+      });
       out.nightLitFraction = out.nightN ? out.nightLit / out.nightN : 0;
       return out;
     },

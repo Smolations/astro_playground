@@ -94,6 +94,8 @@ wraps it as `probe`:
 - `probe.pin(utc)`: pause the system view's clock at an instant inside the
   loaded window (the default window starts 2026-01-01).
 - `probe.pinSpin(rad)`: the body view's spin.
+- `probe.look(body, from, radii)`: follow `body` and view it from `'sun'`,
+  `'antisun'` or another body (e.g. the Moon as seen from Earth).
 - `probe.subsolarError(utc)`: rendered vs SPICE subsolar point on Earth, in degrees.
 - `probe.subPointError(utc, 'Luna', '301', 'IAU_MOON', 'Earth', '399')`: the
   Moon's sub-Earth point, rendered vs SPICE.
@@ -101,6 +103,9 @@ wraps it as `probe`:
 - `probe.framing()`: camera distance, off-target and zoom cap, in body radii.
 - `probe.trail(name)`: `{points, maxStep}`.
 - `probe.nightLights()`: the day/night lights gate, measured from pixels.
+- `probe.reflectedVsSpice(utc, body, id, srcId)` and `probe.reflectedSplit(body)`:
+  moonlight and earthshine phase and direction vs SPICE, and which hemisphere
+  they light.
 - `probe.nonEmpty()`, `probe.bodiesOk()`, `probe.etOf(utc)`,
   `probe.etOffsetFromNow()`, `probe.utcIn(days)`.
 

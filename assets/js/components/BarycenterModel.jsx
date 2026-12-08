@@ -108,50 +108,91 @@ const SUN_LIGHT_DIST = 50;
 const NIGHT_LIGHTS_OFF = 0.02;
 const NIGHT_LIGHTS_ON = -0.15;
 const NIGHT_LIGHTS_INTENSITY = 1.4;
-// Fraction of the scene ambient kept on a night-lit body's dark side. Ambient
-// exists so dark hemispheres still read; on Earth the city lights do that job,
-// and leaving full ambient on the day map makes night look like dusk.
-const NIGHT_AMBIENT_SCALE = 0.12;
+// Fraction of the scene ambient kept on a night side lit by reflected light
+// (below). Ambient exists so dark hemispheres still read; where moonlight or
+// earthshine does that job, only a faint floor remains, so a new-moon night
+// is properly dark and a full-moon night is lit from the Moon's side only.
+const NIGHT_AMBIENT_SCALE = 0.03;
 
-// Scratch vector for the per-frame view-space Sun direction.
+// Reflected light between a close pair (#28 item 5): moonlight on Earth's night
+// side and earthshine on the Moon's. Each acts as a second, weak sun from the
+// source body's true position, scaled by how much of the source's day side
+// faces the target (lambertPhase): moonlight is strongest at full moon and
+// gone at new moon, and earthshine is the reverse. Real moonlight is about
+// 1e-6 of sunlight and invisible beside it, so the gains are stylised. That is
+// also why the light is gated to the target's night side: in daylight the
+// exaggeration would show; at night it reads as moonlight. Earth is far
+// brighter seen from the Moon (13× the area, higher albedo) than the Moon is
+// from Earth, hence the larger earthshine gain. Keyed by NAIF id.
+const REFLECTED_LIGHT = [
+  { target: 399, source: 301, gain: 0.18, color: 0xd6dcff }, // moonlight on Earth
+  { target: 301, source: 399, gain: 0.16, color: 0xc4d4ff }, // earthshine on the Moon (Earth's blue)
+];
+
+// Light reflected by a diffuse (Lambert) sphere toward an observer at phase
+// angle `alpha` (rad; the angle at the reflector between the Sun and the
+// observer), relative to full phase. 1 when the observer sees it full, 0 when
+// new. It falls faster than the illuminated fraction (1 + cos α) / 2: a quarter
+// moon sends about 1/3 of full moon's light, not half.
+function lambertPhase(alpha) {
+  return (Math.sin(alpha) + (Math.PI - alpha) * Math.cos(alpha)) / Math.PI;
+}
+
+// Scratch vectors for the per-frame view-space light directions.
 const _sunView = new THREE.Vector3();
+const _reflView = new THREE.Vector3();
 
-// Show a material's emissive (night-lights) map only on the side facing away
-// from the Sun. Patches just MeshStandardMaterial's emissive chunk, so the rest
-// of its lighting is untouched. Returns the `uSunDirView` uniform — the unit
-// direction to the Sun in VIEW space (matching vNormal) — for the render loop
-// to update each frame. It must track the same direction as the Sun light so
-// the city-light terminator lines up with the shaded terminator.
-function applyDayNight(material, emissiveMap) {
-  // The night map is sRGB-encoded. Left untagged (three's default), its near-
-  // black pixels would be read as brighter linear values and, being additive,
-  // haze the whole night side grey instead of leaving dark ground between lights.
-  emissiveMap.colorSpace = THREE.SRGBColorSpace;
-  material.emissiveMap = emissiveMap;
-  material.emissive = new THREE.Color(0xffffff);
-  material.emissiveIntensity = NIGHT_LIGHTS_INTENSITY;
+// Patch a body's MeshStandardMaterial for real day/night lighting:
+//   - a night-lights emissive map shown only on the side facing away from the
+//     Sun (Earth), when `emissiveMap` is given;
+//   - ambient dimmed to NIGHT_AMBIENT_SCALE on the night side, plus reflected
+//     light (moonlight / earthshine) from `uReflDirView`, when `reflected`.
+// Patches only the emissive and lights-end chunks, so the rest of the lighting
+// is untouched. Returns the uniforms the render loop updates each frame:
+// uSunDirView and uReflDirView are unit directions in VIEW space (matching the
+// shader's normals); uReflColor is the reflected light's colour × intensity.
+// uSunDirView must track the Sun light so every terminator lines up.
+function applyBodyLighting(material, { emissiveMap = null, reflected = false } = {}) {
+  if (emissiveMap) {
+    // The night map is sRGB-encoded. Left untagged (three's default), its near-
+    // black pixels would be read as brighter linear values and, being additive,
+    // haze the whole night side grey instead of leaving dark ground between lights.
+    emissiveMap.colorSpace = THREE.SRGBColorSpace;
+    material.emissiveMap = emissiveMap;
+    material.emissive = new THREE.Color(0xffffff);
+    material.emissiveIntensity = NIGHT_LIGHTS_INTENSITY;
+  }
 
-  const sunDirView = { value: new THREE.Vector3(0, 0, 1) };
+  const uniforms = {
+    uSunDirView: { value: new THREE.Vector3(0, 0, 1) },
+    uReflDirView: { value: new THREE.Vector3(0, 0, 1) },
+    uReflColor: { value: new THREE.Color(0, 0, 0) },
+  };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uSunDirView = sunDirView;
+    Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 uSunDirView;\nuniform vec3 uReflDirView;\nuniform vec3 uReflColor;'
+      )
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         float sunElevation = dot( normalize( vNormal ), uSunDirView );
         float nightFactor = 1.0 - smoothstep( ${NIGHT_LIGHTS_ON.toFixed(3)}, ${NIGHT_LIGHTS_OFF.toFixed(3)}, sunElevation );
-        totalEmissiveRadiance *= nightFactor;`
+        ${emissiveMap ? 'totalEmissiveRadiance *= nightFactor;' : ''}`
       )
-      // Dim the ambient on the night side by the same factor, so the lights
-      // read against dark ground (one shared twilight band for both).
+      // Night side: ambient down to a floor, reflected light added as a
+      // directional light would be (irradiance × Lambert), both through the
+      // same twilight band as the city lights.
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse *= mix( 1.0, ${NIGHT_AMBIENT_SCALE.toFixed(3)}, nightFactor );`
+        ${reflected ? `reflectedLight.indirectDiffuse *= mix( 1.0, ${NIGHT_AMBIENT_SCALE.toFixed(3)}, nightFactor );
+        reflectedLight.directDiffuse += nightFactor * uReflColor * saturate( dot( normal, uReflDirView ) ) * BRDF_Lambert( diffuseColor.rgb );` : ''}`
       );
   };
-  return sunDirView;
+  return uniforms;
 }
 
 const smoothstep = (t) => t * t * (3 - 2 * t);
@@ -185,7 +226,8 @@ export default class BarycenterModel extends React.Component {
     this.startUtc = DEFAULT_START_UTC;
     this.sunOrbit = null;        // interpolated Sun path driving the key light
     this.sunDirWorld = new THREE.Vector3(0, 0, 1); // unit direction to the Sun (world)
-    this.dayNight = [];          // uSunDirView uniforms of day/night-blended bodies
+    this.litBodies = [];         // orbit entries with patched lighting (entry.lighting uniforms)
+    this.sunFactor = 1;          // the brightness mode's falloff factor, shared by reflected light
     this._focus = null;          // active dolly transition, or null
     this._focusRequested = false;
   }
@@ -433,7 +475,9 @@ export default class BarycenterModel extends React.Component {
         metalness: 0.05,
       });
       if (map) material.map = map;
-      if (emissiveMap) this.dayNight.push(applyDayNight(material, emissiveMap));
+      const reflected = REFLECTED_LIGHT.find((r) => r.target === Number(body.spice_id)) || null;
+      const lighting =
+        emissiveMap || reflected ? applyBodyLighting(material, { emissiveMap, reflected: !!reflected }) : null;
 
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(worldRadius, 48, 48), material);
 
@@ -469,8 +513,20 @@ export default class BarycenterModel extends React.Component {
       locator.object3d.visible = this.guiSettings.markers;
       scene.add(locator.object3d);
 
-      return { orbit, mesh, locator, body, tiltQuat, spinRate, spinEt0, worldRadius };
+      return { orbit, mesh, locator, body, tiltQuat, spinRate, spinEt0, worldRadius, lighting, reflected };
     });
+
+    // Reflected light needs its source in the scene (the Earth–Moon system, not
+    // the Solar System overview) and the real Sun to light the source.
+    this.orbits.forEach((e) => {
+      if (e.reflected) {
+        e.reflectedFrom = this.sunOrbit
+          ? this.orbits.find((o) => Number(o.body.spice_id) === e.reflected.source) || null
+          : null;
+        if (!e.reflectedFrom) e.reflected = null;
+      }
+    });
+    this.litBodies = this.orbits.filter((e) => e.lighting);
   };
 
   // Cap zoom-in relative to the focused body's size: you can approach until the
@@ -554,10 +610,26 @@ export default class BarycenterModel extends React.Component {
   // rather than flattening as the Sun light dims.
   applySunFalloff(au) {
     const f = falloffFactor(au, this.sunlight);
+    this.sunFactor = f;
     this.sunLight.intensity = SUN_INTENSITY * f;
     this.ambientLight.intensity = AMBIENT_INTENSITY * f;
     const text = formatIrradiance(au);
     if (text !== this.sunlight.readout) this.sunlight.readout = text;
+  }
+
+  // Moonlight / earthshine on `e` from `e.reflectedFrom`, for this frame:
+  // direction = toward the source; strength = gain × phase × the brightness
+  // mode's falloff (the source is lit by the same, distance-scaled Sun).
+  updateReflectedLight(e, camera) {
+    const src = e.reflectedFrom;
+    const srcPos = src.mesh.position;
+    const toSun = this.sunOrbit.positionAtEt(this.et).sub(srcPos);
+    const toTarget = e.mesh.position.clone().sub(srcPos);
+    const phase = lambertPhase(toSun.angleTo(toTarget));
+    e.reflectedPhase = phase;
+    e.lighting.uReflColor.value.set(e.reflected.color).multiplyScalar(e.reflected.gain * phase * this.sunFactor);
+    _reflView.copy(toTarget).negate().normalize().transformDirection(camera.matrixWorldInverse);
+    e.lighting.uReflDirView.value.copy(_reflView);
   }
 
   // Begin a dolly that frames the followed body. No-op when following the
@@ -684,10 +756,13 @@ export default class BarycenterModel extends React.Component {
 
       // Day/night blend: hand each night-lit body the Sun direction in view
       // space (the frame its shader's vNormal lives in), from the final camera.
-      if (this.dayNight.length) {
+      if (this.litBodies.length) {
         camera.updateMatrixWorld();
         _sunView.copy(this.sunDirWorld).transformDirection(camera.matrixWorldInverse);
-        this.dayNight.forEach((u) => u.value.copy(_sunView));
+        this.litBodies.forEach((e) => {
+          e.lighting.uSunDirView.value.copy(_sunView);
+          if (e.reflected) this.updateReflectedLight(e, camera);
+        });
       }
 
       renderer.render(scene, camera);

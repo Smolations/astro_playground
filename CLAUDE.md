@@ -149,6 +149,18 @@ just the system view zoomed in. All in `BarycenterModel`:
   Sun-relative sample at mount. The Solar System barycenter view keeps its fixed
   key light; a real point light at the Sun is deferred to the Sun + planets
   finale (#4).
+- **Moonlight and earthshine (#28 item 5).** Reflected light acts as a second,
+  weak sun from the source body's true position. It lights only the target's
+  night-side hemisphere that faces the source, and is scaled by the source's
+  **Lambert phase** `(sin α + (π − α) cos α)/π` seen from the target. So
+  moonlight on Earth peaks at full moon and vanishes at new moon, and
+  earthshine on the Moon does the reverse. It's per-material, in the same
+  shader patch as the night lights (`applyBodyLighting`): a three.js light would
+  light every mesh, including the source itself. The pairs and their stylised
+  gains are in `REFLECTED_LIGHT` (by NAIF id). Real moonlight is ~1e-6 of
+  sunlight, hence the gating to the night side. The gains also follow the
+  Sunlight mode. It replaced the flat night-side ambient fudge:
+  `NIGHT_AMBIENT_SCALE` is now a 0.03 floor, so a new-moon night is dark.
 - **Focus body** (GUI button). Dollies the camera to frame the *followed* body at
   a lit 3/4 angle (`FRAME_RADII`, offset off the Sun direction by
   `FOCUS_SUN_AZIMUTH_DEG`), eased over `FOCUS_SECONDS` via `Clock.getDelta` +
