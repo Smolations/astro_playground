@@ -158,7 +158,7 @@ Add/update the body's entry in the matching system section:
 ## Step 6 — Verify
 
 ```bash
-.claude/skills/add-texture/scripts/check_sync.py     # manifest <-> seeds drift (host, no Docker)
+.agents/skills/add-texture/scripts/check_sync.py     # manifest <-> seeds drift (host, no Docker)
 scripts/test.sh textures                             # map maths + landmark checks
 docker compose run --rm app mix ecto.reset           # re-seed so the DB row exists
 ```

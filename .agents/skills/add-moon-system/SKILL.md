@@ -59,7 +59,7 @@ the actual file.
 ```bash
 docker compose run --rm app mix run -e \
   'AstroPlayground.Kernels.get_file("spk/satellites/foo.bsp")'
-.claude/skills/add-moon-system/scripts/coverage.sh spk/satellites/foo.bsp
+.agents/skills/add-moon-system/scripts/coverage.sh spk/satellites/foo.bsp
 ```
 
 `coverage.sh` lists only the NAIF ids with an actual SPK segment and each one's

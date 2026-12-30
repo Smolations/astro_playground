@@ -13,6 +13,7 @@
 # Docs, editor and agent config: nothing renders or runs differently.
 *.md                                      -
 .claude/*                                 -
+.agents/*                                 -
 *.gif                                     -
 mise.toml                                 -
 .gitignore                                -

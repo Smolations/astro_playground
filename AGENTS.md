@@ -503,7 +503,7 @@ Barycenter DB ids: Solar System 1, Mercury 2 … Uranus 8, Neptune 9, Pluto 10.
 
 ## Verifying renders (headless Playwright)
 
-Use the **`verify-render` skill** (`.claude/skills/verify-render/`, issue #9)
+Use the **`verify-render` skill** (`.agents/skills/verify-render/`, issue #9)
 for ad-hoc checks. The driver it uses is the same one the e2e and review suites
 use: `scripts/render/` (`run.sh`, `shot.js`, `page-helpers.js`). Write a spec
 (goto / waitFor / shot / gui / select / set / follow / toggle / drag / wheel /
