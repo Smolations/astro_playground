@@ -1,8 +1,7 @@
 # AGENTS.md
 
-Guidance for working in this repo. The root `README.md` is the original 2018
-write-up and is **out of date** (telnet/HORIZONS, local `mix phx.server`, Kepler
-orbital elements). This file reflects the project as it actually is today.
+Guidance for working in this repo. The root `README.md` is the overview for
+readers; this file holds the working detail.
 
 ## What this is
 
@@ -18,10 +17,8 @@ Dormant 2018 → revived starting 2026-07. The revival is tracked as an arc of
 rendered orbital motion: the `change-schemas-for-naif-alignment` branch rebuilt
 the data model and static bodies on SPICE but never re-attached motion. The
 revival went tag → consolidate → upgrade → motion and was squash-merged into
-`main`. Local refs (not pushed) keep the rest: tag `archive/kepler-stack` (the
-2018 Kepler-element stack, whose solver is the candidate no-kernel fallback),
-tag `archive/spice-static` (that branch's tip) and branch `consolidation` (the
-revival commit by commit). Choices made then: the whole stack in Docker, a
+`main`. The 2018 Kepler-element stack's solver is kept as the candidate
+no-kernel fallback. Choices made then: the whole stack in Docker, a
 client-only SPA (no SSR, see below), and Vite rather than webpack.
 
 ## Architecture
