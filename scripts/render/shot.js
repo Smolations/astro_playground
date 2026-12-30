@@ -356,7 +356,7 @@ async function runSpec(browser, spec) {
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
     const t = m.text();
-    // Benign semantic-ui-react deprecation noise (see CLAUDE.md).
+    // Benign semantic-ui-react deprecation noise (see AGENTS.md).
     if (/defaultProps|findDOMNode/.test(t)) return;
     // Resource failures are logged with their URL by 'response' below.
     if (/^Failed to load resource/.test(t)) return;

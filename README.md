@@ -108,11 +108,11 @@ priv/repo/seeds.exs      Body/orbit/texture seeds + kernel download list
 assets/js/               React SPA — routes, components, three.js models
 docker-compose.yml       db + app + assets (+ textures tooling)
 BODIES.md                Every seeded body, documented
-CLAUDE.md                Architecture & dev deep-dive (start here to hack on it)
+AGENTS.md                Architecture & dev deep-dive (start here to hack on it)
 ```
 
 ## Contributing / hacking
 
-**[CLAUDE.md](CLAUDE.md)** is the developer's guide — architecture, the SPICE
+**[AGENTS.md](AGENTS.md)** is the developer's guide — architecture, the SPICE
 pipeline, kernel management, how to verify renders, and the project conventions.
 Read it before diving in.

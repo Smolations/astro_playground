@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Guidance for working in this repo. The root `README.md` is the original 2018
 write-up and is **out of date** (telnet/HORIZONS, local `mix phx.server`, Kepler
