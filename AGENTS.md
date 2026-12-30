@@ -1,8 +1,7 @@
-# CLAUDE.md
+# AGENTS.md
 
-Guidance for working in this repo. The root `README.md` is the original 2018
-write-up and is **out of date** (telnet/HORIZONS, local `mix phx.server`, Kepler
-orbital elements). This file reflects the project as it actually is today.
+Guidance for working in this repo. The root `README.md` is the overview for
+readers; this file holds the working detail.
 
 ## What this is
 
@@ -13,6 +12,14 @@ Kepler elements), computed via `spiceypy`.
 
 Dormant 2018 → revived starting 2026-07. The revival is tracked as an arc of
 "directions"; see **Roadmap** below.
+
+**How it got here.** The 2018 work stalled on turning SPICE state vectors into
+rendered orbital motion: the `change-schemas-for-naif-alignment` branch rebuilt
+the data model and static bodies on SPICE but never re-attached motion. The
+revival went tag → consolidate → upgrade → motion and was squash-merged into
+`main`. The 2018 Kepler-element stack's solver is kept as the candidate
+no-kernel fallback. Choices made then: the whole stack in Docker, a
+client-only SPA (no SSR, see below), and Vite rather than webpack.
 
 ## Architecture
 
@@ -302,6 +309,11 @@ closer system view. One metric: a body's on-screen radius in device pixels
   it. 96 px for near is deliberately below 128 px, where a 512 px map runs out
   of texels: the Focus framing (4.5 radii) is about 127 px in an 800 px-tall
   view, and should get full detail.
+- **The rule for any change here:** never show a bare white sphere, and when a
+  threshold is debatable, promote to the better map sooner while zooming in.
+  Keep each threshold below its map's texel limit (now 75%: mid 12 px vs 16,
+  near 96 px vs 128), load the opening tier before the first frame, and prefer
+  prefetching to a late swap.
 - **Loading.** Higher tiers load lazily and swap in place (`BodyLod`, one per
   body). Textures go through a reference-counted cache and are freed on a drop
   (`lod_release_textures`) and when a view unmounts. Unmounting also stops the
@@ -424,7 +436,7 @@ scripts/test.sh backend spice    # explicit suites; also e2e:<thread>, review:<s
 `backend`, `spice`, `textures` and `e2e` fail the run; `review` never does. Review prints a
 contact sheet (`tmp/review/<stamp>/index.html`) and a `report.md` to walk.
 **Use the change-based default.** Don't run the review for changes that can't
-affect rendering (the map already skips it). When a change touches the
+affect rendering (the map already skips it), and say which suites ran and why. When a change touches the
 render path, walk the review set it selects and fill in `report.md`.
 
 The raw backend commands, if needed:
@@ -488,7 +500,7 @@ Barycenter DB ids: Solar System 1, Mercury 2 … Uranus 8, Neptune 9, Pluto 10.
 
 ## Verifying renders (headless Playwright)
 
-Use the **`verify-render` skill** (`.claude/skills/verify-render/`, issue #9)
+Use the **`verify-render` skill** (`.agents/skills/verify-render/`, issue #9)
 for ad-hoc checks. The driver it uses is the same one the e2e and review suites
 use: `scripts/render/` (`run.sh`, `shot.js`, `page-helpers.js`). Write a spec
 (goto / waitFor / shot / gui / select / set / follow / toggle / drag / wheel /
@@ -531,7 +543,12 @@ windows (whole trails from Mercury to Pluto) and a log time slider up to
 10,000×.
 
 Open GitHub issues track the rest: #3 kernel caching/subsetting, #8 UI polish,
-#9 project-specific Claude skills. Done: #10 system-view Focus + real Sun
+#9 project-specific Claude skills. Beyond the solar system: #21 background stars
+and locations (stars will want their own minimum on-screen size, some as small
+as 1 px by magnitude, not the bodies' `min_body_px`), #22 a galaxy map (AU and
+light-years can't share a linear scale), #23 asteroids, #24 spacecraft (deep-space
+probes have SPICE kernels; Earth-orbit satellites are TLE/SGP4, a second
+backend), and #54 labels with leader lines for tiny bodies. Done: #10 system-view Focus + real Sun
 lighting + "Now" (dolly to frame a followed body, lit by the true Sun direction,
 jumpable to today's real positions — the "enhanced body view" is the system view
 focused; see above), #1 axial tilt/spin (real pole +
@@ -551,7 +568,21 @@ upgrade check.
 - **three r170:** `setFromPoints` reuses an existing attribute and won't grow it
   → pre-allocate a `DynamicDrawUsage` buffer + `setDrawRange`. `SphereGeometry`
   poles are on local +Y; scene up is +Z (ecliptic normal).
+- **Small pieces.** Prefer many small, focused modules to a few large ones: one
+  React component per file, with sub-pieces (a settings field, a button) in
+  their own files, not nested in the parent's. Say how the work is split when
+  presenting it.
 - **Env is WSL2** — keep the whole stack in Docker; avoid Windows-node hazards.
+  The `node`/`npm` on the default PATH may be Windows binaries; if the host needs
+  Node, use `mise exec -- node` (`mise.toml` pins Node 22).
+- **Docker is Docker Desktop's WSL integration.** If `docker` fails with
+  `Input/output error`, Docker Desktop isn't running or its WSL integration is
+  off; that's fixed on the Windows side. If a build hangs fetching an uncached
+  base image or hex packages, or `git push` can't resolve `github.com`, WSL's DNS
+  is flaking: retry. The durable fix for builds is daemon DNS in Docker
+  Desktop's Docker Engine settings (`/etc/docker/daemon.json` in the distro does
+  nothing); for the host, a static `/etc/resolv.conf` with
+  `generateResolvConf=false` in `/etc/wsl.conf`.
 - **Vite can miss edits to `priv/preferences.defaults.json`** (it's outside
   the SPA's root, on a bind mount) and keep serving the old copy. After editing
   it, `docker compose restart assets`.

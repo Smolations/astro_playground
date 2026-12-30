@@ -19,7 +19,7 @@ This joins the manifest to the seed calls by output FILENAME and flags drift:
 Pure stdlib + the import-only manifest module — runs on the host, no Docker.
 Exit 0 if no ERRORs (WARNs allowed), 1 if any ERROR, 2 on setup failure.
 
-Run from anywhere:  .claude/skills/add-texture/scripts/check_sync.py
+Run from anywhere:  .agents/skills/add-texture/scripts/check_sync.py
 """
 import re
 import sys
